@@ -414,7 +414,8 @@ export const de = {
   "rep.seedStarter": "Starter-Repertoire übernehmen",
   "rep.addLine": "Variante hinzufügen",
   "rep.addLineFrom": "Variante hinzufügen (ab {label})",
-  "rep.startPos": "Grundstellung · wähle links eine Variante.",
+  "rep.startPos": "Grundstellung",
+  "rep.startPosHint": "Grundstellung · wähle eine Variante aus der Liste.",
   "rep.reps": "Wiederholungen",
   "rep.lapses": "({n}× falsch)",
   "rep.nextReview": "Nächste Abfrage",
@@ -1845,6 +1846,7 @@ export const de = {
   "blatt.result": "Ergebnis",
   "blatt.gameField": "Partie",
   "blatt.positionAfter": "Stellung nach {m}",
+  "blatt.afterMove": "Nach {m}:",
   // Informator-Zeichen · der Schlüssel unter dem Diagramm (lib/informator.ts).
   "inf.key": "Zeichenschlüssel",
   "inf.eval.equal": "ausgeglichene Stellung",

@@ -143,6 +143,12 @@ interface Tagesdiagramm {
   offset?: number;
   /** Was die Analyse zum Zug im Diagramm sagt · leer, wenn nichts. */
   analyse?: string;
+  /**
+   * Der Zug, auf den sich die Anmerkung bezieht · „12.O-O". Die Anmerkung
+   * beschreibt die Stellung *nach* ihm, das Diagramm die davor; ohne den
+   * Zug davor las sich „dahinter steht König g1" wie ein Satz über das Bild.
+   */
+  analyseZug?: string;
   /** Woher der Preis kommt · steht unter der Anmerkung, leer wenn nichts. */
   grund?: string;
   /** Das Fazit der ganzen Partie · leer, solange keins gerechnet wurde. */
@@ -251,6 +257,12 @@ function partieFeld(quelle: { plattform: string; zeitform: string; datum: string
   );
 }
 
+/** Die Anmerkung im Zitat · mit dem Zug davor, um den es geht. */
+function anmerkungsSatz(diagramm: Tagesdiagramm, t: ReturnType<typeof useI18n>["t"]): string {
+  const satz = `„${diagramm.analyse}“`;
+  return diagramm.analyseZug ? `${t("blatt.afterMove", { m: diagramm.analyseZug })} ${satz}` : satz;
+}
+
 /** „Tom 1462" · der Wert eines Namensfeldes im Formularkopf. */
 function nameMitElo(name: string, elo: string): ReactNode {
   return (
@@ -325,6 +337,7 @@ function bauen(
       // Das Diagramm steht *vor* dem Zug, um den es geht · erklärt wird
       // deshalb `sans[cut]` und nicht der letzte Zug davor.
       analyse: quelle.analysen?.[cut],
+      analyseZug: cut < quelle.sans.length ? zugName(cut + 1, quelle.sans[cut], locale) : undefined,
       grund: quelle.gruende?.[cut],
       fazit: quelle.fazit,
       // Dieselbe Stellung wie das Diagramm · die Zeile des Zuges, um den es
@@ -489,7 +502,7 @@ export default function DashboardBlatt({
       {diagramm.analyse && (
         <div className="mt-[13px]">
           <Zitat quelle={t("expl.source")}>
-            {`„${diagramm.analyse}“`}
+            {anmerkungsSatz(diagramm, t)}
             {/* Der Satz darüber nennt den Preis, diese Zeile, woher er kommt.
                 Ohne Anführungszeichen: Sie ist keine zweite Anmerkung, sondern
                 die Rechnung dahinter. */}
@@ -744,7 +757,7 @@ export default function DashboardBlatt({
         {diagramm?.analyse && (
           <div className="mt-3.5">
             <Zitat quelle={t("expl.source")}>
-              {`„${diagramm.analyse}“`}
+              {anmerkungsSatz(diagramm, t)}
               {diagramm.grund && (
                 <div className="mt-1 text-[12.5px] text-ink3">{diagramm.grund}</div>
               )}

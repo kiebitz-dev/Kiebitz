@@ -232,7 +232,12 @@ export function Ergebniskasten({
   );
 }
 
-/** Gespielte Farbe als Feld · gefüllt = Schwarz, leer = Weiß. */
+/**
+ * Gespielte Farbe als Feld · schwarz gefüllt = Schwarz, weiß gefüllt = Weiß.
+ *
+ * Die Füllung ist fest und folgt nicht der Textfarbe: Im dunklen Thema ist
+ * `--color-ink` fast weiß, und das Feld für Schwarz sah aus wie Weiß.
+ */
 export function Farbfeld({
   farbe,
   kante = 10,
@@ -247,7 +252,7 @@ export function Farbfeld({
       style={{
         height: kante,
         width: kante,
-        background: farbe === "black" ? "var(--color-ink)" : "transparent",
+        background: farbe === "black" ? "#141414" : "#fafafa",
       }}
     />
   );

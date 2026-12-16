@@ -37,6 +37,16 @@ function solveRate(entry: { attempts: number; solved: number }): number {
   return entry.attempts === 0 ? 0 : Math.round((entry.solved / entry.attempts) * 100);
 }
 
+/**
+ * Achsenbereich mit Rand · auf ganze Zahlen gerundet. Ohne das Runden setzte
+ * Recharts die Kante selbst als Beschriftung, und aus 64,4 − 3 wurde
+ * „61.400000000000006".
+ */
+const padDomain = (pad: number): [(min: number) => number, (max: number) => number] => [
+  (min) => Math.floor(min - pad),
+  (max) => Math.ceil(max + pad),
+];
+
 export default function Training({
   deep,
   puzzles,
@@ -130,7 +140,7 @@ export default function Training({
             <XAxis dataKey="label" tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.axis }} minTickGap={18} />
             <YAxis
               yAxisId="accuracy"
-              domain={["dataMin - 3", "dataMax + 3"]}
+              domain={padDomain(3)}
               tick={chart.tick}
               tickLine={false}
               axisLine={false}
@@ -138,7 +148,7 @@ export default function Training({
             <YAxis
               yAxisId="rating"
               orientation="right"
-              domain={["dataMin - 40", "dataMax + 40"]}
+              domain={padDomain(40)}
               tick={chart.tick}
               tickLine={false}
               axisLine={false}
@@ -442,7 +452,7 @@ export default function Training({
               <LineChart {...chartSurface} data={timeline} margin={{ top: 12, right: 8, bottom: 0, left: -12 }}>
                 <CartesianGrid stroke={chart.grid} vertical={false} />
                 <XAxis dataKey="label" tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.axis }} minTickGap={24} />
-                <YAxis domain={["dataMin - 40", "dataMax + 40"]} tick={chart.tick} tickLine={false} axisLine={false} />
+                <YAxis domain={padDomain(40)} tick={chart.tick} tickLine={false} axisLine={false} />
                 <Tooltip content={<ChartTooltip />} />
                 <Line type="monotone" dataKey="rating" name={t("ins.pzRating")} stroke={chart.accent} strokeWidth={2} dot={false} />
               </LineChart>

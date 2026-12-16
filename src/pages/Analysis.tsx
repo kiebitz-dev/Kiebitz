@@ -378,6 +378,40 @@ type BookTab = BookSource | "engine";
 const BOOK_SOURCE_KEY = "kiebitz.book.source";
 
 /**
+ * Die zuletzt offene Partie samt Halbzug.
+ *
+ * Wer die Analyse verlässt und über die Navigation zurückkommt, soll dort
+ * weiterlesen, wo er war · nicht im freien Brett. Das freie Brett bewusst zu
+ * wählen, merkt sich die Seite genauso (dann steht hier nichts).
+ */
+const LAST_GAME_KEY = "kiebitz.analysis.last";
+
+type LastGame = { gameId: number; ply: number };
+
+function readLastGame(): LastGame | null {
+  try {
+    const raw = localStorage.getItem(LAST_GAME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LastGame>;
+    if (typeof parsed.gameId === "number" && typeof parsed.ply === "number") {
+      return { gameId: parsed.gameId, ply: parsed.ply };
+    }
+  } catch {
+    /* Storage nicht verfügbar oder Eintrag kaputt */
+  }
+  return null;
+}
+
+function writeLastGame(value: LastGame | null): void {
+  try {
+    if (value) localStorage.setItem(LAST_GAME_KEY, JSON.stringify(value));
+    else localStorage.removeItem(LAST_GAME_KEY);
+  } catch {
+    /* Storage nicht verfügbar */
+  }
+}
+
+/**
  * Fehler des Eröffnungsbuchs in Worte fassen.
  *
  * Das Backend liefert für zwei Fälle eine Kennung statt eines Satzes, weil
@@ -457,12 +491,15 @@ type BookView =
 
 export default function Analysis({
   targetGameId,
+  targetPly = null,
   shared = null,
   line = null,
   onPlay,
   onNewGame,
 }: {
   targetGameId: number | null;
+  /** Halbzug, an dem die Partie aufgeschlagen wird · ohne ihn am Ende. */
+  targetPly?: number | null;
   /** Stellung aus einem geteilten Link · sie eröffnet das freie Brett. */
   shared?: SharePayload | null;
   /** Eine Zugfolge ab einer Stellung · etwa die Partie gegen die Engine. */
@@ -617,6 +654,15 @@ export default function Analysis({
   const selectedRef = useRef<number | null>(null);
   selectedRef.current = selectedId;
 
+  /**
+   * Wo die Partie aufgeschlagen werden soll, sobald ihre Züge da sind · aus dem
+   * Absprung (`targetPly`) oder aus dem letzten Besuch. Danach ist der Merker
+   * verbraucht, ein späterer Partiewechsel beginnt wieder am Ende.
+   */
+  const pendingPlyRef = useRef<LastGame | null>(null);
+  /** Erst nach der ersten Auswahl wird gemerkt · sonst löschte der leere Start den Merker. */
+  const restoredRef = useRef(false);
+
   const reloadGames = useCallback(() => {
     return listGameSummaries().then((gs) => {
       setGames(gs.filter((g) => g.has_moves));
@@ -627,12 +673,24 @@ export default function Analysis({
   // Partien laden und Auswahl initialisieren.
   useEffect(() => {
     if (!desktop) return;
+    // Ohne Ziel kommt die zuletzt offene Partie zurück · außer ein Link oder
+    // eine Zugfolge bringt ihre eigene Stellung mit.
+    const last = targetGameId == null && !shared && !line ? readLastGame() : null;
+    const wanted = targetGameId ?? last?.gameId ?? null;
     reloadGames().then((gs) => {
       const withMoves = gs.filter((g) => g.has_moves);
-      const pick = targetGameId != null ? withMoves.find((g) => g.id === targetGameId) : null;
-      setSelectedId(pick?.id ?? null);
+      const pick = wanted != null ? withMoves.find((g) => g.id === wanted) : null;
+      if (pick && wanted != null) {
+        const ply = targetGameId != null ? targetPly : last?.ply;
+        pendingPlyRef.current = ply != null ? { gameId: wanted, ply } : null;
+      }
+      // Ein Link oder eine Zugfolge hat das freie Brett schon belegt.
+      if (pick || (!shared && !line)) setSelectedId(pick?.id ?? null);
+      restoredRef.current = true;
     });
-  }, [desktop, targetGameId, reloadGames]);
+    // `shared` und `line` haben eigene Effekte · hier zählt nur das Ziel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desktop, targetGameId, targetPly, reloadGames]);
 
   // Eine andere Partie fängt wieder aus der eigenen Sicht an · die Drehung
   // gehört zu der Stellung, für die man sie gemacht hat.
@@ -888,9 +946,14 @@ export default function Analysis({
     }
   };
 
-  // Beim Partiewechsel ans Ende springen.
+  // Beim Partiewechsel ans Ende springen · oder an den Halbzug, an dem die
+  // Partie aufgeschlagen werden soll.
   useEffect(() => {
-    setPly(sans.length);
+    const pending = pendingPlyRef.current;
+    const aufschlagen = pending != null && live && pending.gameId === selectedId && sans.length > 0;
+    if (aufschlagen) pendingPlyRef.current = null;
+    const ziel = aufschlagen ? Math.max(0, Math.min(sans.length, pending.ply)) : sans.length;
+    setPly(ziel);
     setLiveEval(null);
     setLiveBestUci(null);
     setScratchSelected(null);
@@ -899,8 +962,19 @@ export default function Analysis({
     // von 5" eine Zählung durch fremde Halbzüge.
     setMomentIndex(null);
     setRetry(null);
-    setUebersichtOffen(true);
+    setUebersichtOffen(ziel === sans.length);
+    // `live` folgt `sans.length` · eigens nachgefragt wird er nicht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, sans.length]);
+
+  // Partie und Halbzug für den nächsten Besuch merken.
+  useEffect(() => {
+    if (!desktop || !restoredRef.current) return;
+    if (selectedId == null) writeLastGame(null);
+    else if (live && game.id === selectedId && pendingPlyRef.current == null) {
+      writeLastGame({ gameId: selectedId, ply: variation?.basePly ?? ply });
+    }
+  }, [desktop, selectedId, live, game, ply, variation]);
 
   /**
    * Die Ausgangsstellung des Bretts · beim freien Brett die geteilte oder

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import Endgame from "./Endgame";
 import { ShellProvider } from "../components/MobileShell";
 
@@ -70,6 +70,8 @@ vi.mock("../components/ShareDialog", () => ({
 
 afterEach(() => {
   cleanup();
+  // Die angefangene Übung übersteht den Seitenwechsel · nicht den Test.
+  localStorage.removeItem("kiebitz.endgame.current");
   engineMove.mockClear();
   mocks.drill = {
     id: "rnd-kr-k",
@@ -108,6 +110,28 @@ function staleMateInOne() {
 }
 
 describe("Endgame trainer", () => {
+  it("resumes the started drill after leaving the page, instead of drawing a new one", async () => {
+    render(<Endgame />);
+    fireEvent.click(screen.getByRole("button", { name: "make move" }));
+    const fen = screen.getByTestId("endgame-board").getAttribute("data-fen");
+    cleanup();
+
+    // Der nächste Zufall hätte die andere Farbe · zurück kommt trotzdem die alte Übung.
+    mocks.drill = {
+      ...mocks.drill,
+      id: "rnd-other",
+      side: "black",
+      fen: "4k3/8/8/8/8/8/8/R3K3 b - - 0 1",
+      name: { de: "Andere", en: "Other drill" },
+    };
+    render(<Endgame />);
+
+    expect(screen.getByText("Random: rook vs. king")).toBeTruthy();
+    expect(screen.getByTestId("endgame-board").getAttribute("data-fen")).toBe(fen);
+    // Die Engine war am Zug, als die Seite verlassen wurde · sie zieht jetzt.
+    await waitFor(() => expect(engineMove).toHaveBeenCalledWith(fen));
+  });
+
   it("starts with a random position by default", () => {
     render(<Endgame />);
 

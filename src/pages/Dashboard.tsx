@@ -25,7 +25,7 @@ import {
   type HistoryPoint,
   type RatingHistorySeries,
 } from "../lib/stats";
-import { modeKey, type GamesFilter, type UiGame } from "../lib/gameUi";
+import { modeKey, tcLabel, type GamesFilter, type UiGame } from "../lib/gameUi";
 import { Card, ExtLink, GameCard, ResultBadge, SourceBadge, Spark, Button } from "../components/ui";
 import { useMobileShell } from "../components/MobileShell";
 import { chart, RATING_CHART_HEIGHT, RATING_COLORS } from "../components/chartTheme";
@@ -374,7 +374,7 @@ export default function Dashboard({
         schwarz: black,
         schwarzElo: String(record.color === "white" ? record.opp_elo : record.my_elo),
         plattform: record.source ?? "",
-        zeitform: record.time_class ?? "",
+        zeitform: record.time_class ? tcLabel(modeKey(record.time_class, record.variant), locale) : "",
         datum: new Date(record.played_ts * 1000).toLocaleDateString(dateLocale(), KURZDATUM),
         datumLang: new Date(record.played_ts * 1000).toLocaleDateString(dateLocale(), {
           day: "numeric",

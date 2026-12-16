@@ -941,7 +941,16 @@ export default function Study({
         minuten28: last?.minutes ?? 0,
       };
     });
-    const wochentage = (state?.program?.days ?? []).slice(-7);
+    // Montag bis Sonntag dieser Woche · `program.days` führt nur Tage mit
+    // Aktivität, die letzten sieben davon stammten aus mehreren Wochen.
+    const montag = Math.floor(weekStart.getTime() / 1000);
+    const geladen = new Map((state?.program?.days ?? []).map((day) => [day.day_ts, day]));
+    const wochentage = Array.from({ length: 7 }, (_, index) => {
+      const ts = montag + index * 86_400;
+      return (
+        geladen.get(ts) ?? { day_ts: ts, play: 0, tactics: 0, openings: 0, endgames: 0, analysis: 0 }
+      );
+    });
     return (
       <Suspense fallback={<LeereSeite />}>
         {/* Der Wochenbericht ist im Blatt derselbe Dialog wie drüben · nur
@@ -995,6 +1004,11 @@ export default function Study({
                 for (const [key, value] of Object.entries(prescription.doseParams)) {
                   doseParams[key] = typeof value === "number" ? deInt(value) : value;
                 }
+                // Das Motiv in der Sprache der Oberfläche · sonst stünde dort
+                // der Schlüssel der Aufgabensammlung („clearance").
+                if (typeof doseParams.theme === "string" && doseParams.theme) {
+                  doseParams.theme = localizeFindingParams({ theme: doseParams.theme }, t, locale).theme as string;
+                }
                 return (
                   <Befund
                     key={prescription.id}
@@ -1017,7 +1031,10 @@ export default function Study({
           befundeZeitraum={state ? <WindowNote window={state.window} blatt /> : undefined}
           bereiche={bereiche}
           tage={wochentage.map((day) => ({
-            name: new Date(day.day_ts * 1000).toLocaleDateString(dateLocale(), { weekday: "short" }),
+            name: new Date(day.day_ts * 1000).toLocaleDateString(dateLocale(), {
+              weekday: "short",
+              timeZone: "UTC",
+            }),
             werte: AREAS.map((area) => day[area]),
           }))}
           wocheIst={week.minutes}

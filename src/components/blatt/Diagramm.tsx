@@ -408,7 +408,7 @@ export function Bildunterschrift({
           <span
             aria-hidden
             className="inline-block h-[9px] w-[9px] flex-none border border-ink"
-            style={{ background: amZug.farbe === "black" ? "var(--color-ink)" : "transparent" }}
+            style={{ background: amZug.farbe === "black" ? "#141414" : "#fafafa" }}
           />
           <span>{amZug.text}</span>
         </div>

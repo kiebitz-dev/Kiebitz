@@ -34,6 +34,8 @@ export interface Route {
   page: PageId;
   /** Analyse: vorselektierte Partie. */
   gameId?: number | null;
+  /** Analyse: Halbzug, an dem die Partie aufgeschlagen wird (sonst am Ende). */
+  ply?: number | null;
   /** Partien: Vorfilter aus dem Dashboard. */
   filter?: GamesFilter | null;
   /** Puzzles: Motiv-Filter aus dem Trainingsplan. */

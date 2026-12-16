@@ -54,6 +54,66 @@ const CATEGORY_KEY: Record<EndgameCategory, Key> = {
 type Status = "playing" | "thinking" | "solved" | "failed";
 
 /**
+ * Die angefangene Übung · sie übersteht das Verlassen der Seite.
+ *
+ * Ohne den Merker begann jeder Besuch mit einer neuen Zufallsstellung, oft mit
+ * der anderen Farbe, und die halbe Mattführung war weg. Gemerkt werden die
+ * Aufgabe (eine Zufallsstellung gibt es nur hier) und die Züge seither.
+ */
+const CURRENT_KEY = "kiebitz.endgame.current";
+
+interface SavedDrill {
+  drill: EndgameDrill;
+  moves: string[];
+  status: Status;
+  endMsg: Key | null;
+}
+
+interface ResumedDrill {
+  drill: EndgameDrill;
+  chess: Chess;
+  lastMove: { from: string; to: string } | null;
+  status: Status;
+  endMsg: Key | null;
+}
+
+function readCurrentDrill(): ResumedDrill | null {
+  try {
+    const raw = localStorage.getItem(CURRENT_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as SavedDrill;
+    if (!saved?.drill?.fen || !Array.isArray(saved.moves)) return null;
+    // Aufgaben aus der Sammlung frisch nachschlagen · ihre Texte können sich
+    // mit einem Update geändert haben.
+    const drill = ENDGAME_DRILLS.find((d) => d.id === saved.drill.id) ?? saved.drill;
+    const chess = new Chess(drill.fen);
+    let lastMove: ResumedDrill["lastMove"] = null;
+    for (const san of saved.moves) {
+      const move = chess.move(san);
+      lastMove = { from: move.from, to: move.to };
+    }
+    return {
+      drill,
+      chess,
+      lastMove,
+      status: saved.status === "thinking" ? "playing" : saved.status,
+      endMsg: saved.endMsg ?? null,
+    };
+  } catch {
+    /* Storage nicht verfügbar oder Eintrag passt nicht mehr */
+    return null;
+  }
+}
+
+function writeCurrentDrill(saved: SavedDrill): void {
+  try {
+    localStorage.setItem(CURRENT_KEY, JSON.stringify(saved));
+  } catch {
+    /* Storage nicht verfügbar */
+  }
+}
+
+/**
  * `initialCategory` kommt aus dem Lernplan: der Befund nennt einen
  * Endspieltyp aus der Materialsignatur, und `ENDGAME_TYPE_CATEGORY` übersetzt
  * ihn in die Drill-Kategorie · sonst landet der Nutzer nach dem Klick auf
@@ -68,17 +128,26 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
   // Endspielbudget: gemessene Zeit am Brett statt vier Minuten je Drill.
   useTrainingSession("endgames", desktop);
 
+  // Die angefangene Übung geht vor · außer der Lernplan verlangt eine andere
+  // Kategorie, dann gilt seine Wahl.
+  const [resumed] = useState(() => {
+    const saved = readCurrentDrill();
+    return saved && (!initialCategory || saved.drill.category === initialCategory) ? saved : null;
+  });
   const [drill, setDrill] = useState<EndgameDrill>(() =>
+    resumed?.drill ??
     (initialCategory && ENDGAME_DRILLS.find((d) => d.category === initialCategory)) ??
     randomDrill()
   );
-  const [fen, setFen] = useState(drill.fen);
-  const [status, setStatus] = useState<Status>("playing");
-  const [endMsg, setEndMsg] = useState<Key | null>(null);
+  const [fen, setFen] = useState(() => resumed?.chess.fen() ?? drill.fen);
+  const [status, setStatus] = useState<Status>(resumed?.status ?? "playing");
+  const [endMsg, setEndMsg] = useState<Key | null>(resumed?.endMsg ?? null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   /** Zuletzt gezogener Zug · eigener wie Engine-Antwort, für die Markierung. */
-  const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
+  const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(
+    resumed?.lastMove ?? null
+  );
   const [hintMove, setHintMove] = useState<string | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
   /**
@@ -97,7 +166,8 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
   /** Brett allein · siehe components/FocusBoard.tsx. */
   const [focused, setFocused] = useState(false);
 
-  const chessRef = useRef(new Chess(drill.fen));
+  const [initialChess] = useState(() => resumed?.chess ?? new Chess(drill.fen));
+  const chessRef = useRef(initialChess);
   // Läuft eine Engine-Anfrage noch, während der Drill gewechselt wird,
   // darf ihre Antwort das neue Brett nicht mehr anfassen.
   const runRef = useRef(0);
@@ -119,6 +189,16 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
   }, [desktop]);
 
   const userColor = drill.side === "white" ? "w" : "b";
+
+  // Stand merken · bei jedem Zug und jedem Aufgabenwechsel.
+  useEffect(() => {
+    writeCurrentDrill({
+      drill,
+      moves: chessRef.current.history(),
+      status: status === "thinking" ? "playing" : status,
+      endMsg,
+    });
+  }, [drill, fen, status, endMsg]);
 
   /** Prüft auf Partieende; true, wenn der Drill vorbei ist. */
   const checkEnd = (d: EndgameDrill): boolean => {
@@ -178,6 +258,17 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
         setStatus("playing");
       });
   };
+
+  // Wurde die Seite verlassen, während die Engine rechnete, zieht sie jetzt.
+  useEffect(() => {
+    const c = chessRef.current;
+    if (resumed && resumed.status === "playing" && !c.isGameOver() && c.turn() !== userColor) {
+      const timer = setTimeout(() => engineTurn(resumed.drill), 400);
+      return () => clearTimeout(timer);
+    }
+    // Nur beim Einhängen · danach treibt der Zug selbst die Engine an.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const start = (d: EndgameDrill) => {
     runRef.current += 1;
@@ -506,7 +597,7 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
                   <span
                     aria-hidden
                     className="inline-block h-2.5 w-2.5 flex-none border border-ink"
-                    style={{ background: drill.side === "black" ? "var(--color-ink)" : "transparent" }}
+                    style={{ background: drill.side === "black" ? "#141414" : "#fafafa" }}
                   />
                   {eigenerName}
                 </span>

@@ -79,7 +79,7 @@ export default function InsightsV2({
 }: {
   go: (page: PageId) => void;
   openPuzzles: (theme?: string) => void;
-  openAnalysis: (gameId: number) => void;
+  openAnalysis: (gameId: number, ply?: number) => void;
   /**
    * Repertoire und Endspiele hängen unter dem Training · von hier aus sind sie
    * trotzdem eine Detailebene, sonst führte der Zurück-Pfeil nach dem Absprung
@@ -359,7 +359,8 @@ export default function InsightsV2({
                     }
                   ),
                   weg: t("ins.spotlightOpen"),
-                  onWeg: () => openAnalysis(deepData.spotlight!.game_id),
+                  onWeg: () =>
+                    openAnalysis(deepData.spotlight!.game_id, deepData.spotlight!.ply),
                 }
               : undefined
           }
@@ -510,7 +511,7 @@ export default function InsightsV2({
               dna={dna}
               findings={findings}
               onAction={onAction}
-              onOpenGame={(gameId) => openAnalysis(gameId)}
+              onOpenGame={(gameId, ply) => openAnalysis(gameId, ply)}
               ratingHistory={
                 <RatingHistoryCard
                   data={ratingHistory}

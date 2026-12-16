@@ -180,6 +180,9 @@ beforeEach(() => {
   // Das Eröffnungsbuch merkt sich die zuletzt gewählte Quelle · ohne das
   // Zurücksetzen begänne der nächste Test bei der Quelle des vorherigen.
   localStorage.setItem("kiebitz.book.source", "masters");
+  // Die zuletzt offene Partie merkt sich die Seite ebenso · jeder Test
+  // beginnt ohne sie.
+  localStorage.removeItem("kiebitz.analysis.last");
   mocks.getSettings.mockResolvedValue({ locale: "de", chessdb_enabled: false, cc_user: "Torim98", li_user: "Torim98" });
   // Das Eröffnungsbuch fragt beim Öffnen den Bestand der Referenzdatenbank ab
   // und, sobald eine Quelle freigeschaltet ist, die Häufigkeiten der Stellung.
@@ -297,6 +300,26 @@ describe("Analysis page", () => {
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "play e4" }));
     expect(await screen.findByRole("button", { name: "e4" })).toBeTruthy();
+  });
+
+  it("opens the game at the requested half-move instead of at its end", async () => {
+    render(<LocaleProvider><Analysis targetGameId={7} targetPly={2} /></LocaleProvider>);
+
+    // Nach 1.e4 e5 · Weiß am Zug, Springer noch auf g1.
+    await waitFor(() =>
+      expect(screen.getAllByTestId("analysis-board")[0].dataset.fen).toContain(
+        "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w"
+      )
+    );
+  });
+
+  it("brings the last open game back when entered without a target", async () => {
+    const { unmount } = render(<LocaleProvider><Analysis targetGameId={7} /></LocaleProvider>);
+    await gameOnBoard("7");
+    unmount();
+
+    render(<LocaleProvider><Analysis targetGameId={null} /></LocaleProvider>);
+    await gameOnBoard("7");
   });
 
   it("allows an explicitly opened excluded game to run Stockfish analysis", async () => {

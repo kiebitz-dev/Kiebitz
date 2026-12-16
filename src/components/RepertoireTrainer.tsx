@@ -819,7 +819,7 @@ export default function RepertoireTrainer({
                       aria-hidden
                       className="inline-block h-2.5 w-2.5 flex-none border border-ink"
                       style={{
-                        background: item.side === "black" ? "var(--color-ink)" : "transparent",
+                        background: item.side === "black" ? "#141414" : "#fafafa",
                       }}
                     />
                     {eigenerName}

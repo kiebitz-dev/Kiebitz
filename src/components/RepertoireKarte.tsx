@@ -808,7 +808,7 @@ export function KartenTafeln({ karte, teilTitel, teilZahl, blatt, ...bild }: Kar
                 <span
                   aria-hidden
                   className="inline-block h-2.5 w-2.5 flex-none border border-ink"
-                  style={{ background: teil.seite === "black" ? "var(--color-ink)" : "transparent" }}
+                  style={{ background: teil.seite === "black" ? "#141414" : "#fafafa" }}
                 />
               )}
               {teilTitel(teil.seite)}

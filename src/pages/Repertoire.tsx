@@ -994,7 +994,7 @@ function LiveRepertoire() {
   const browseMoves = (inFocus: boolean) => (
     <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-3 py-2.5">
       <span className="min-w-0 font-mono text-[12.5px] leading-relaxed text-ink2">
-        {moveText(baseSans) || t("rep.startPos")}
+        {moveText(baseSans) || t("rep.startPosHint")}
       </span>
       <div className="flex shrink-0 items-center gap-1">
         <Button onClick={openShare} title={t("sh.title")} label={t("sh.title")} compact>
@@ -2111,7 +2111,7 @@ function DemoRepertoire() {
         <Board boardId="repertoire" fen={fen} width={BOARD_MAX} lastMove={lastMove} />
       </div>
       <div className="mt-3 rounded-lg border border-line bg-panel px-3 py-2.5 font-mono text-[12.5px] leading-relaxed text-ink2">
-        {moveText(visibleSans) || t("rep.startPos")}
+        {moveText(visibleSans) || t("rep.startPosHint")}
       </div>
     </div>
   );

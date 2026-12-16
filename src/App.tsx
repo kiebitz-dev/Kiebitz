@@ -214,7 +214,8 @@ export default function App() {
 
   // Partie öffnen ist eine Detailebene: Zurück führt in die Partienliste
   // zurück, nicht aus der App heraus.
-  const openAnalysis = (gameId: number) => push("analysis", { gameId });
+  const openAnalysis = (gameId: number, ply?: number) =>
+    push("analysis", { gameId, ply: ply ?? null });
 
   // Deep-Link vom Dashboard: Games mit einem Vorfilter öffnen (Datum, Quelle,
   // Modus, Gegner, Eröffnung oder Ergebnis).
@@ -829,6 +830,7 @@ export default function App() {
       {page === "analysis" && (
         <Analysis
           targetGameId={route.gameId ?? null}
+          targetPly={route.ply ?? null}
           shared={route.shared ?? null}
           line={route.line ?? null}
           onPlay={(fen, chess960, sans) => push("play", { play: { fen, chess960, sans } })}
