@@ -4,6 +4,8 @@ import {
   buildHygiene,
   buildPrescriptions,
   buildWeekPlan,
+  coachDay,
+  coachMinutesOn,
   puzzleDose,
   referenceRating,
   sessionMinutes,
@@ -429,5 +431,53 @@ describe("buildWeekPlan", () => {
     });
     expect(units.length).toBeGreaterThan(0);
     expect(units.every((unit) => unit.day >= "2026-08-01")).toBe(true);
+  });
+});
+
+describe("coachDay", () => {
+  const allocation: AreaNeed[] = [
+    { area: "play", target: 40, minutes: 72, evidence: 0 },
+    { area: "tactics", target: 25, minutes: 45, evidence: 0 },
+    { area: "openings", target: 15, minutes: 70, evidence: 0 },
+    { area: "endgames", target: 10, minutes: 18, evidence: 0 },
+    { area: "analysis", target: 10, minutes: 18, evidence: 0 },
+  ];
+  const dose = { minRating: 1400, maxRating: 1650, perDay: 9 };
+
+  it("macht aus den Verordnungen eine Tagesliste mit Puzzlezahl und Minuten", () => {
+    const prescriptions = buildPrescriptions(
+      [
+        finding({ id: "tac", severity: 80 }),
+        finding({ id: "open", severity: 60, lever: { area: "openings", trainability: 1 } }),
+      ],
+      allocation,
+      dose,
+      7
+    );
+    const day = coachDay({ prescriptions, allocation, dose, trainingDayCount: 7 });
+    expect(day.items).toEqual([
+      { id: "tac", area: "tactics", minutes: 14, puzzles: 9 },
+      { id: "open", area: "openings", minutes: 10 },
+    ]);
+    expect(day.minutes).toBe(24);
+    // Dieselbe Zahl wie in der Verordnung des Coachs.
+    expect(prescriptions[1].doseParams.m).toBe(10);
+    expect(prescriptions[0].doseParams.n).toBe(9);
+  });
+
+  it("ist leer ohne Verordnungen", () => {
+    expect(coachDay({ prescriptions: [], allocation, dose, trainingDayCount: 7 })).toEqual({
+      minutes: 0,
+      items: [],
+    });
+  });
+
+  it("gilt nur an Trainingstagen, ohne Vorgabe an jedem Tag", () => {
+    const day = { minutes: 24, items: [] };
+    // 2026-12-14 ist ein Montag, 2026-12-15 ein Dienstag.
+    const mondays = [true, false, false, false, false, false, false];
+    expect(coachMinutesOn("2026-12-14", day, mondays)).toBe(24);
+    expect(coachMinutesOn("2026-12-15", day, mondays)).toBe(0);
+    expect(coachMinutesOn("2026-12-15", day, Array(7).fill(false))).toBe(24);
   });
 });

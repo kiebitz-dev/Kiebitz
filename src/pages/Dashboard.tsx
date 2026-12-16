@@ -723,6 +723,21 @@ export default function Dashboard({
         ) : (
         <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-[13px]">
+          {/* Dieselben Spaltenköpfe wie in der Partienliste · ohne sie stand
+              die Tabelle als bloße Zahlenreihe da. Die letzte Spalte trägt nur
+              den Link zum Original und bleibt deshalb ohne Kopf. */}
+          <thead>
+            <tr className="border-b border-line text-left text-[11.5px] uppercase tracking-wide text-ink3">
+              <th className="py-2.5 pl-4 pr-2 font-medium">{t("games.colDate")}</th>
+              <th className="px-2 font-medium">{t("games.colSource")}</th>
+              <th className="px-2 font-medium">{t("games.colMode")}</th>
+              <th className="px-2 font-medium">{t("games.colOpponent")}</th>
+              <th className="px-2 font-medium">{t("games.colOpening")}</th>
+              <th className="px-2 font-medium">{t("games.colResult")}</th>
+              <th className="px-2 text-right font-medium">{t("games.colAccuracy")}</th>
+              <th className="py-2.5 pl-2 pr-4" aria-hidden />
+            </tr>
+          </thead>
           <tbody>
             {recent.map((g) => {
               const filterTo = (e: MouseEvent, f: GamesFilter) => {

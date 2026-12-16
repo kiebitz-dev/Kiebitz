@@ -119,6 +119,8 @@ export interface StudyBlattProps {
   vorschlag?: ReactNode;
   vorschlagAktion?: ReactNode;
   suggestMinutes?: (areas: Area[]) => number;
+  /** Tagesziel des Coachs für Tage ohne eigene Einheiten. */
+  coachMinutes?: (day: string) => number;
   onInsights: () => void;
 }
 
@@ -144,6 +146,7 @@ export default function StudyBlatt({
   vorschlag,
   vorschlagAktion,
   suggestMinutes,
+  coachMinutes,
   onInsights,
 }: StudyBlattProps) {
   const { t } = useI18n();
@@ -381,6 +384,7 @@ export default function StudyBlatt({
       vorschlag={vorschlag}
       vorschlagAktion={vorschlagAktion}
       suggestMinutes={suggestMinutes}
+      coachMinutes={coachMinutes}
     />
   );
 

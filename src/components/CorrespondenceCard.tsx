@@ -151,9 +151,14 @@ export default function CorrespondenceCard({
     );
   }
 
+  // Bei wenigen Partien nimmt die Karte nur so viel Breite, wie ihre Diagramme
+  // brauchen · eine einzelne Fernpartie über die ganze Zeile gezogen war vor
+  // allem leere Fläche. Ab vier Partien füllt das Raster die Zeile wie bisher.
+  const wenige = games.length <= 3;
+
   return (
     <Card
-      className={className}
+      className={`${className} ${wenige ? "sm:w-fit sm:max-w-full" : ""}`}
       title={t("corr.title")}
       action={
         <div className="flex items-center gap-2">
@@ -174,7 +179,15 @@ export default function CorrespondenceCard({
       {failed && <p className="mb-2 text-[12px] text-loss">{t("corr.failed")}</p>}
       {/* Schmal ein Stapel zum Durchwischen, breit ein Raster · eine Karte in
           voller Breite wäre auf dem Telefon ein zweites Analysebrett. */}
-      <ul className="no-scrollbar -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] sm:overflow-visible sm:px-0">
+      <ul
+        className={`no-scrollbar -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1 sm:mx-0 sm:grid sm:overflow-visible sm:px-0 ${
+          wenige ? "" : "sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]"
+        }`}
+        // Feste Spalten statt auto-fill · nur so hat die Karte eine eigene
+        // Breite, an der `w-fit` sich festhalten kann. Mobil ist die Liste ein
+        // Flex-Stapel, dort wirkt die Angabe nicht.
+        style={wenige ? { gridTemplateColumns: `repeat(${games.length}, 180px)` } : undefined}
+      >
         {games.map((game) => (
           <li key={`${game.source}-${game.id}`} className="flex w-[156px] min-w-0 shrink-0 snap-start sm:w-auto">
             <Postkarte game={game} />

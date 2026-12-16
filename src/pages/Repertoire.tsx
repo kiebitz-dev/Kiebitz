@@ -1160,8 +1160,14 @@ function LiveRepertoire() {
     />
   );
 
+  // Das Buch bringt seinen eigenen Kopf mit · Kolumnentitel, Stand und den
+  // Weg ins Training. Darüber stand noch der Kopf der gewöhnlichen Fassung,
+  // und die Seite hatte zwei Titelzeilen.
+  const buchKopf = diagramMode && mode === "browse";
+
   return (
     <div className="mx-auto max-w-[1560px] px-4 py-6 sm:px-6">
+      {!buchKopf && (
       <header className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div>
           <h1 className="page-title text-[21px] font-semibold tracking-tight">{t("rep.title")}</h1>
@@ -1216,6 +1222,7 @@ function LiveRepertoire() {
           </div>
         )}
       </header>
+      )}
 
       {notice && (
         <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-line2 bg-panel2 px-4 py-2.5 text-[12.5px] text-ink2">
@@ -1532,8 +1539,10 @@ function LiveRepertoire() {
  *
  * - schmal · eine Spalte, Brett zuerst; der Baum ist Navigation und darf nach
  *   unten, sonst steht die Stellung unter der Falz.
- * - ab 1180 px · Brett und Baum links untereinander, Details rechts daneben.
- *   Dieselbe Schwelle wie auf der Puzzle-Seite, die dieselbe Form hat.
+ * - ab 1180 px · Brett links, rechts daneben der Baum und darunter die
+ *   Details. Dieselbe Schwelle wie auf der Puzzle-Seite. Der Baum stand hier
+ *   zuerst unter dem Brett · auf 1440×900 also unter der Kante, obwohl er die
+ *   eigentliche Navigation der Seite ist.
  * - ab 1480 px · alle drei nebeneinander, wie gehabt.
  *
  * Ohne die mittlere Stufe stand auf jedem üblichen Fenster (1440 px minus
@@ -1551,13 +1560,13 @@ function RepertoireGrid({
 }) {
   return (
     <div className="grid grid-cols-1 items-start gap-4 min-[1180px]:grid-cols-[minmax(0,var(--board-edge))_minmax(0,1fr)] min-[1480px]:grid-cols-[280px_minmax(0,var(--board-edge))_minmax(0,1fr)]">
-      <div className="order-1 min-[1180px]:col-start-1 min-[1180px]:row-start-1 min-[1480px]:col-start-2">
+      <div className="order-1 min-[1180px]:col-start-1 min-[1180px]:row-start-1 min-[1180px]:row-span-2 min-[1480px]:col-start-2 min-[1480px]:row-span-1">
         {board}
       </div>
-      <div className="order-2 min-[1180px]:col-start-2 min-[1180px]:row-start-1 min-[1180px]:row-span-2 min-[1480px]:col-start-3">
+      <div className="order-2 min-[1180px]:col-start-2 min-[1180px]:row-start-2 min-[1480px]:col-start-3 min-[1480px]:row-start-1 min-[1480px]:row-span-2">
         {details}
       </div>
-      <div className="order-3 min-[1180px]:col-start-1 min-[1180px]:row-start-2 min-[1480px]:col-start-1 min-[1480px]:row-start-1 min-[1480px]:row-span-2">
+      <div className="order-3 min-[1180px]:col-start-2 min-[1180px]:row-start-1 min-[1480px]:col-start-1 min-[1480px]:row-span-2">
         {tree}
       </div>
     </div>

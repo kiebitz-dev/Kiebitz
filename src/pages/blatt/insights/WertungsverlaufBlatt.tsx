@@ -189,7 +189,7 @@ export default function WertungsverlaufBlatt({
                 { label: t("ins.ratingLow"), breite: mobile ? 56 : 104, zahl: true, rechts: true },
                 { label: t("ins.ratingGames"), breite: 52, zahl: true, rechts: true, blass: true },
               ]}
-              zeilen={daten.summaries.map((zeile) => {
+              zeilen={daten.summaries.filter((zeile) => zeile.games > 0).map((zeile) => {
                 const an = !ausgeblendet.has(zeile.series.id);
                 const farbe = RATING_COLORS[zeile.series.id] ?? chart.draw;
                 return [
@@ -243,6 +243,17 @@ export default function WertungsverlaufBlatt({
               })}
             />
           </div>
+          {/* Modi ohne Partie im Zeitraum · gesammelt statt durchgestrichen. */}
+          {daten.summaries.some((zeile) => zeile.games === 0) && (
+            <p className="mt-2 text-[11px] text-ink3">
+              {t("ins.ratingNoGames", {
+                list: daten.summaries
+                  .filter((zeile) => zeile.games === 0)
+                  .map((zeile) => zeile.series.label)
+                  .join(", "),
+              })}
+            </p>
+          )}
           <Fussnote linie>{t("ins.ratingNote")}</Fussnote>
         </>
       )}

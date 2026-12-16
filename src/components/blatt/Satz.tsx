@@ -650,15 +650,18 @@ export function Verzeichnisteil({ children }: { children: ReactNode }) {
 export function Balken({
   anteil,
   hoehe = 7,
+  farbe,
 }: {
   anteil: number;
   hoehe?: number;
+  /** Eigene Füllfarbe · ohne sie bleibt der Balken tintenschwarz. */
+  farbe?: string;
 }) {
   return (
     <span className="block border border-line2" style={{ height: hoehe }}>
       <span
-        className="block h-full bg-ink"
-        style={{ width: `${Math.max(0, Math.min(100, anteil))}%` }}
+        className={`block h-full ${farbe ? "" : "bg-ink"}`}
+        style={{ width: `${Math.max(0, Math.min(100, anteil))}%`, background: farbe }}
       />
     </span>
   );

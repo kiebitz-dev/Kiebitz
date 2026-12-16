@@ -308,6 +308,7 @@ export default function InsightsV2({
             name: t(`dna.${axis.key}` as Key),
             wert: axis.value,
             feld: axis.field,
+            gedaempft: !axis.reliable,
           }))}
           dnaNote={t("dna.note")}
           grundlage={[

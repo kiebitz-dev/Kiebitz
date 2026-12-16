@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LocaleProvider } from "../lib/i18n";
 import StudyPlanner from "./StudyPlanner";
+import { dayMinutesLabel } from "./plantafel";
 
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
@@ -91,7 +92,8 @@ describe("Plantafel", () => {
     // im DOM, deshalb wird hier die Spalte selbst befragt.
     const column = await screen.findByRole("button", { pressed: true });
     expect(column.getAttribute("data-study-day")).toBe(today);
-    expect(within(column).getByText(/7 von 0 Min\./)).toBeTruthy();
+    // Ohne Einheiten und ohne Coach-Ziel steht nur die Messung · nie „von 0 Min.".
+    expect(within(column).getByText(/7 Min\. gemessen/)).toBeTruthy();
     expect(within(column).getByText(/2 fällig/)).toBeTruthy();
   });
 
@@ -208,5 +210,31 @@ describe("Plantafel", () => {
     const library = screen.getByText("Lerneinheiten").closest("div.rounded-xl");
     expect(scrolled.mock.instances).toContain(library);
     scrolled.mockRestore();
+  });
+});
+
+describe("dayMinutesLabel", () => {
+  it("nimmt ohne eigene Einheiten das Coach-Ziel und nie „von 0 Min.“", () => {
+    expect(dayMinutesLabel({ planned: 0, measured: 3, coach: 24 }, false)).toEqual({
+      key: "st.dayActualCoach",
+      a: 3,
+      m: 24,
+    });
+    expect(dayMinutesLabel({ planned: 0, measured: 3, coach: 0 }, false)).toEqual({
+      key: "st.dayActual",
+      a: 3,
+      m: 0,
+    });
+    expect(dayMinutesLabel({ planned: 0, measured: 0, coach: 24 }, true).key).toBe("st.dayCoach");
+    expect(dayMinutesLabel({ planned: 0, measured: 0, coach: 0 }, true).key).toBe("st.dayNothing");
+  });
+
+  it("lässt geplante Einheiten vorgehen", () => {
+    expect(dayMinutesLabel({ planned: 30, measured: 3, coach: 0 }, false)).toEqual({
+      key: "st.dayActualPlanned",
+      a: 3,
+      m: 30,
+    });
+    expect(dayMinutesLabel({ planned: 30, measured: 0, coach: 0 }, true).key).toBe("st.dayPlanned");
   });
 });

@@ -15,7 +15,7 @@ import { de, deInt } from "../../lib/format";
 import type { DeepInsights } from "../../lib/insights";
 import type { LiveInsights } from "../../lib/stats";
 import type { DnaAxis } from "../../lib/dna";
-import { weakestAxis } from "../../lib/dna";
+import { dampedAxes, weakestAxis } from "../../lib/dna";
 import type { Finding } from "../../lib/findings";
 import { topFindings } from "../../lib/findings";
 import { FindingCard, Kpi, Empty } from "./parts";
@@ -49,6 +49,7 @@ export default function Overview({
 
   const radarData = dna.map((axis) => ({
     axis: t(`dna.${axis.key}` as Key),
+    damped: !axis.reliable,
     value: axis.reliable ? axis.value : 0,
     field: axis.field ?? 0,
   }));
@@ -62,6 +63,39 @@ export default function Overview({
    * Lieber gar kein Vergleich als ein Vergleich mit einer erfundenen Null.
    */
   const hasField = dna.every((axis) => axis.field != null);
+  /**
+   * Gedämpfte Achsen tragen im Diagramm ein Sternchen, stehen blass und
+   * kursiv und erklären sich unter dem Zeiger · die Legende darunter nennt
+   * sie beim Namen. Vorher fiel ihre Fläche nur stumm in die Mitte, und das
+   * las sich wie eine Schwäche statt wie fehlende Daten.
+   */
+  const damped = dampedAxes(dna);
+  const dampedLabels = new Set(radarData.filter((row) => row.damped).map((row) => row.axis));
+  const renderTick = (props: {
+    x?: number | string;
+    y?: number | string;
+    textAnchor?: string;
+    payload?: { value?: string };
+  }) => {
+    const label = String(props.payload?.value ?? "");
+    const isDamped = dampedLabels.has(label);
+    return (
+      <text
+        x={Number(props.x ?? 0)}
+        y={Number(props.y ?? 0)}
+        textAnchor={(props.textAnchor as "start" | "middle" | "end" | undefined) ?? "middle"}
+        dominantBaseline="central"
+        fill={chart.tick.fill}
+        fontSize={11}
+        fontStyle={isDamped ? "italic" : undefined}
+        opacity={isDamped ? 0.55 : 1}
+        data-damped={isDamped ? "" : undefined}
+      >
+        {isDamped ? `${label} *` : label}
+        {isDamped && <title>{t("dna.damped")}</title>}
+      </text>
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -130,7 +164,7 @@ export default function Overview({
           <ResponsiveContainer width="100%" height={280}>
             <RadarChart {...chartSurface} data={radarData} outerRadius="72%">
               <PolarGrid stroke={chart.grid} />
-              <PolarAngleAxis dataKey="axis" tick={{ ...chart.tick, fontSize: 11 }} />
+              <PolarAngleAxis dataKey="axis" tick={renderTick} />
               {hasField && (
                 <Radar
                   name={t("dna.field")}
@@ -157,9 +191,14 @@ export default function Overview({
           </ResponsiveContainer>
           <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-line pt-3 min-[560px]:grid-cols-3">
             {dna.map((axis) => (
-              <div key={axis.key} className="flex items-baseline justify-between gap-2">
-                <span className={`truncate text-[11.5px] ${axis.reliable ? "text-ink3" : "text-ink3/50"}`}>
+              <div
+                key={axis.key}
+                className="flex items-baseline justify-between gap-2"
+                title={axis.reliable ? undefined : t("dna.damped")}
+              >
+                <span className={`truncate text-[11.5px] ${axis.reliable ? "text-ink3" : "italic text-ink3/50"}`}>
                   {t(`dna.${axis.key}` as Key)}
+                  {!axis.reliable && " *"}
                 </span>
                 <span
                   className={`shrink-0 text-[12px] font-medium tabular-nums ${
@@ -171,6 +210,13 @@ export default function Overview({
               </div>
             ))}
           </div>
+          {damped.length > 0 && (
+            <p className="mt-2 text-[11.5px] italic leading-relaxed text-ink3" data-testid="dna-damped">
+              {t("dna.dampedLegend", {
+                axes: damped.map((axis) => t(`dna.${axis.key}` as Key)).join(", "),
+              })}
+            </p>
+          )}
           <p className="mt-2 text-[11.5px] leading-relaxed text-ink3">{t("dna.note")}</p>
         </Card>
 

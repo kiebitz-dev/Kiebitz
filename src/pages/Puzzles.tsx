@@ -50,6 +50,7 @@ import { useBoardEndView } from "../components/BoardEndView";
 import { endForPosition } from "../lib/boardEnd";
 import { BOARD_MAX } from "../lib/boardLayout";
 import { moveTargetStyles } from "../lib/boardMoves";
+import { motifRateColor, wrongMoveMarks } from "../lib/puzzleView";
 import { moveBetween } from "../lib/position";
 import { Button, Card, Chip, Disclosure, Spark } from "../components/ui";
 import { loesungszeile, loesungszuege } from "../lib/loesung";
@@ -199,6 +200,8 @@ function TrainerView({
   const [positionHistory, setPositionHistory] = useState<string[]>([]);
   const [viewPly, setViewPly] = useState(0);
   const [wrong, setWrong] = useState(false);
+  /** Der zuletzt abgelehnte Zug · bleibt als Spur stehen (siehe `wrongMoveMarks`). */
+  const [wrongMove, setWrongMove] = useState<{ from: string; to: string } | null>(null);
   const [shake, setShake] = useState(false);
   const [showHint, setShowHint] = useState(false);
   /** Verdecktes Motiv für genau diese Aufgabe aufgedeckt. */
@@ -272,6 +275,7 @@ function TrainerView({
   ) => {
     setStatus("loading");
     setWrong(false);
+    setWrongMove(null);
     setShowHint(false);
     setThemeRevealed(false);
     setTheoryOpen(false);
@@ -386,6 +390,7 @@ function TrainerView({
     if (!ok) {
       chess.undo();
       setWrong(true);
+      setWrongMove({ from: move.from, to: move.to });
       setShake(true);
       setTimeout(() => setShake(false), 600);
       if (!failedRef.current) {
@@ -396,6 +401,7 @@ function TrainerView({
     }
     appendPosition(chess.fen());
     setWrong(false);
+    setWrongMove(null);
     idxRef.current += 1;
     if (idxRef.current >= puzzle.moves.length || chess.isCheckmate()) {
       setStatus("solved");
@@ -454,6 +460,7 @@ function TrainerView({
    */
   const revealSolution = () => {
     if (!puzzle) return;
+    setWrongMove(null);
     if (!failedRef.current) {
       failedRef.current = true;
       finish(false);
@@ -471,7 +478,11 @@ function TrainerView({
   };
 
   const hintSquare = puzzle && status === "playing" && atLive ? puzzle.moves[idxRef.current]?.slice(0, 2) : null;
+  // Die Spur des falschen Zuges gilt nur für die Live-Stellung · beim
+  // Zurückblättern gehört sie nicht auf ein anderes Brett.
+  const wrongMarks = wrongMoveMarks(status === "playing" && atLive ? wrongMove : null);
   const squareStyles: Record<string, React.CSSProperties> = {
+    ...wrongMarks.squareStyles,
     ...(status === "playing" && atLive ? moveTargetStyles(fen, selected) : {}),
   };
   if (selected) squareStyles[selected] = { boxShadow: "inset 0 0 0 3px var(--color-accent)" };
@@ -634,7 +645,14 @@ function TrainerView({
             {puzzle?.source === "own" ? t("pz.missedMove") : mainTheme ? themeLabel(mainTheme, locale) : "…"}
           </span>
         )}
-        {puzzle && !inFocus && <span className="shrink-0 text-ink3">· Rating {puzzle.rating}</span>}
+        {/* Die Aufgabenwertung heißt ausdrücklich so · daneben steht im
+            Kasten rechts die eigene Wertung, und zwei nackte Zahlen „Rating"
+            waren nicht auseinanderzuhalten. */}
+        {puzzle && !inFocus && (
+          <span className="shrink-0 text-ink3">
+            · {t("pz.puzzleRatingShort", { r: deInt(puzzle.rating) })}
+          </span>
+        )}
         {puzzle?.source === "own" && (
           <span className="shrink-0 rounded-md border border-accent-dim bg-accent-soft px-1.5 py-0.5 text-[10.5px] text-accent">
             {t("pz.fromOwnGame")}
@@ -662,6 +680,7 @@ function TrainerView({
         onPieceDrop={tryMove}
         onSquareClick={onSquareClick}
         squareStyles={squareStyles}
+        arrows={wrongMarks.arrows}
         orientation={orientation}
         shake={shake}
         end={boardEnd}
@@ -869,10 +888,25 @@ function TrainerView({
       <div className="mt-3 grid min-h-[52px]">
         {actionRow(
           "solved",
-          <div className="flex w-full items-center rounded-lg border border-accent-dim bg-accent-soft px-3.5 py-2.5">
+          // Mit Hilfe gelöst ist kein sauberer Treffer · eigene Farbe und eigenes
+          // Zeichen, damit es nicht wie „Richtig!" aussieht (siehe `takeHint`).
+          <div
+            data-solved={failedRef.current ? "help" : "clean"}
+            className={`flex w-full items-center rounded-lg border px-3.5 py-2.5 ${
+              failedRef.current ? "border-gold-dim bg-gold-soft" : "border-accent-dim bg-accent-soft"
+            }`}
+          >
             {actionShell(
-              <div className="flex items-center gap-2 text-[13.5px] font-medium text-accent">
-                <CheckCircle2 size={17} className="shrink-0" />
+              <div
+                className={`flex items-center gap-2 text-[13.5px] font-medium ${
+                  failedRef.current ? "text-gold" : "text-accent"
+                }`}
+              >
+                {failedRef.current ? (
+                  <Lightbulb size={17} className="shrink-0" />
+                ) : (
+                  <CheckCircle2 size={17} className="shrink-0" />
+                )}
                 <span className="min-w-0">
                   {failedRef.current ? t("pz.solvedWithHelp") : t("pz.correct")}
                   {ratingDelta != null &&
@@ -983,6 +1017,7 @@ function TrainerView({
               label: t("blatt.difficulty"),
               wert: puzzle ? (
                 <>
+                  {t("pz.puzzleRatingLabel")}{" "}
                   <span className="blatt-zahl">{deInt(puzzle.rating)}</span>
                   {" · "}
                   {t("blatt.yourRating")}{" "}
@@ -1026,7 +1061,7 @@ function TrainerView({
                         })
                       : t("pz.findBest")
           }
-          ton={status === "solved" ? "richtig" : wrong && status === "playing" ? "falsch" : "offen"}
+          ton={status === "solved" ? (failedRef.current ? "hilfe" : "richtig") : wrong && status === "playing" ? "falsch" : "offen"}
           brett={puzzleBoard("puzzle")}
           // Kein „Weiter", solange die Aufgabe offen ist · wer nicht weiter
           // weiß, nimmt Tipp oder Lösung, und beide werden gebucht. Einfach
@@ -1053,7 +1088,7 @@ function TrainerView({
             offen: focused,
             onSchliessen: () => setFocused(false),
             titel: t("pz.title"),
-            untertitel: puzzle ? `Rating ${puzzle.rating}` : undefined,
+            untertitel: puzzle ? t("pz.puzzleRatingShort", { r: deInt(puzzle.rating) }) : undefined,
             brett: puzzleBoard("puzzle-focus"),
             griffe: nebengriffe(true),
           }}
@@ -1184,7 +1219,7 @@ function TrainerView({
         </div>
 
         <div className="flex max-w-[528px] flex-col gap-4">
-          <Card title={t("pz.rating")}>
+          <Card title={t("pz.yourRatingTitle")}>
             <div className="flex items-end justify-between">
               <div>
                 <div className="text-[30px] font-semibold leading-none tracking-tight">
@@ -1216,7 +1251,7 @@ function TrainerView({
                           className="h-full rounded-full"
                           style={{
                             width: `${acc}%`,
-                            background: acc >= 85 ? "var(--color-win)" : acc >= 70 ? "var(--color-gold)" : "var(--color-loss)",
+                            background: motifRateColor(acc),
                           }}
                         />
                       </div>
@@ -1283,7 +1318,7 @@ function TrainerView({
         open={focused}
         onClose={() => setFocused(false)}
         title={t("pz.title")}
-        subtitle={puzzle ? `Rating ${puzzle.rating}` : undefined}
+        subtitle={puzzle ? t("pz.puzzleRatingShort", { r: deInt(puzzle.rating) }) : undefined}
         above={puzzleHead(true)}
         below={
           <>
@@ -1493,7 +1528,7 @@ function DemoPuzzles() {
             <div className="flex items-center gap-2 text-[13.5px]">
               <Target size={15} className="text-accent" />
               <span className="font-medium">{captureTheme}</span>
-              <span className="text-ink3">· Rating {puzzle.rating}</span>
+              <span className="text-ink3">· {t("pz.puzzleRatingShort", { r: deInt(puzzle.rating) })}</span>
             </div>
             <span className="text-[12.5px] text-ink3">
               {puzzle.sideToMove === "white" ? t("pz.whiteToMove") : t("pz.blackToMove")}
@@ -1541,7 +1576,7 @@ function DemoPuzzles() {
         </div>
 
         <div className="flex max-w-[528px] flex-col gap-4">
-          <Card title={t("pz.rating")}>
+          <Card title={t("pz.yourRatingTitle")}>
             <div className="flex items-end justify-between">
               <div>
                 <div className="text-[30px] font-semibold leading-none tracking-tight">{deInt(demoStats.rating)}</div>

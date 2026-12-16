@@ -106,7 +106,13 @@ const limits = {
   // `animate-ping` sind dafür schon gegen eigene Regeln getauscht · sie zogen
   // ganze Variablenblöcke nach und kosteten allein 3 KiB. Gemessen 87,0 KiB,
   // dazu rund zwei Prozent.
-  css: 89 * 1024,
+  //
+  // 89 KiB rissen mit der Fehlerrunde „Darstellung und Platz": einzeilige
+  // Partienliste mit Farb- und Zeitraumspalte, Spaltenköpfe der letzten
+  // Partien, dichte Engine-Zeilen und Phasentabelle neben dem Analysebrett,
+  // die Zugliste des Endspieltrainers und die Farbskala der Motivbalken.
+  // Gemessen 89,8 KiB, dazu rund zwei Prozent.
+  css: 92 * 1024,
   // Inter deckt die Oberfläche ab (latin + latin-ext, rund 133 KiB).
   //
   // Dazu kommen rund 181 KiB Source Serif 4 für den Diagramm-Modus: aufrecht

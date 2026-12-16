@@ -29,6 +29,7 @@ import { RepeatForm } from "../../components/StudyPlanner";
 import {
   dayStart,
   useStudyPlanner,
+  dayMinutesLabel,
   DAY_MS,
   EMPTY_TEMPLATE,
   REPEAT_LABEL,
@@ -56,6 +57,8 @@ export interface PlantafelProps {
   /** Der Griff, der ihn anfordert · er steht in der Rubrikzeile. */
   vorschlagAktion?: ReactNode;
   suggestMinutes?: (areas: Area[]) => number;
+  /** Tagesziel des Coachs für Tage ohne eigene Einheiten. */
+  coachMinutes?: (day: string) => number;
 }
 
 export default function Plantafel({
@@ -64,6 +67,7 @@ export default function Plantafel({
   vorschlag,
   vorschlagAktion,
   suggestMinutes,
+  coachMinutes,
 }: PlantafelProps) {
   const { locale, t } = useI18n();
   const storeCapture = isStoreCapture();
@@ -100,7 +104,7 @@ export default function Plantafel({
     removeTemplate,
     planTemplate,
     saveTemplate,
-  } = useStudyPlanner({ desktop, suggestMinutes });
+  } = useStudyPlanner({ desktop, suggestMinutes, coachMinutes });
 
   const saeule = mobile ? 62 : 78;
 
@@ -119,11 +123,8 @@ export default function Plantafel({
         const heute = row.day === today;
         const kuenftig = row.day > today;
         const gewaehlt = row.day === selected;
-        const ausfuehrlich = kuenftig
-          ? row.planned > 0
-            ? t("st.dayPlanned", { m: deInt(row.planned) })
-            : t("st.dayNothing")
-          : t("st.dayActualPlanned", { a: deInt(row.measured), m: deInt(row.planned) });
+        const minuten = dayMinutesLabel(row, kuenftig);
+        const ausfuehrlich = t(minuten.key, { a: deInt(minuten.a), m: deInt(minuten.m) });
         return (
           <button
             key={row.day}

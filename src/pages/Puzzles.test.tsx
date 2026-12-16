@@ -33,12 +33,18 @@ vi.mock("../lib/changes", () => ({
   onDataChange: vi.fn(() => vi.fn()),
 }));
 vi.mock("../components/Board", () => ({
-  default: ({ fen, draggable, onPieceDrop }: {
+  default: ({ fen, draggable, onPieceDrop, arrows }: {
     fen: string;
     draggable?: boolean;
     onPieceDrop?: (from: string, to: string) => boolean;
+    arrows?: [string, string, string?][];
   }) => (
-    <div data-testid="puzzle-board" data-fen={fen} data-draggable={String(!!draggable)}>
+    <div
+      data-testid="puzzle-board"
+      data-fen={fen}
+      data-draggable={String(!!draggable)}
+      data-arrows={JSON.stringify((arrows ?? []).map(([from, to]) => from + to))}
+    >
       <button onClick={() => onPieceDrop?.("e2", "e4")}>play e4</button>
       {/* Ein Zug, der nicht in der Lösung steht · für den Fehlerfall. */}
       <button onClick={() => onPieceDrop?.("a2", "a3")}>play a3</button>
@@ -301,6 +307,45 @@ describe("Puzzle training", () => {
 
     fireEvent.click(griff("play e4"));
     await waitFor(() => expect(mocks.recordAttempt).toHaveBeenCalledWith("one-mover", true));
+  });
+
+  it("shows the rejected move on the board until the next move", async () => {
+    render(<LocaleProvider><Puzzles /></LocaleProvider>);
+    await bereit();
+    const brett = screen.getAllByTestId("puzzle-board")[0];
+    expect(brett.dataset.arrows).toBe("[]");
+
+    fireEvent.click(griff("play a3"));
+    // Der Stein steht wieder, die Spur des Zuges bleibt.
+    await waitFor(() => expect(brett.dataset.arrows).toBe('["a2a3"]'));
+    expect(brett.dataset.fen).toBe(initialFen);
+
+    fireEvent.click(griff("play e4"));
+    await waitFor(() => expect(brett.dataset.arrows).toBe("[]"));
+  });
+
+  it("marks a puzzle solved with help apart from a clean solve", async () => {
+    mocks.nextPuzzle.mockResolvedValue({
+      id: "one-mover",
+      fen: initialFen,
+      moves: ["e2e4"],
+      rating: 1449,
+      themes: ["fork"],
+      source: "own",
+      source_game_id: 1,
+      setup_plies: 0,
+    });
+    render(<LocaleProvider><Puzzles /></LocaleProvider>);
+    await bereit();
+    // Aufgabenwertung und eigene Wertung tragen je ein eigenes Etikett.
+    expect(screen.getByText(/Aufgabe 1\.449/)).toBeTruthy();
+    expect(screen.getByText("Dein Puzzle-Rating")).toBeTruthy();
+
+    fireEvent.click(griff("Tipp"));
+    fireEvent.click(griff("play e4"));
+    await waitFor(() =>
+      expect(document.querySelector('[data-action-row="solved"][data-active] [data-solved="help"]')).toBeTruthy()
+    );
   });
 
   it("keeps the theme covered until it is tapped", async () => {

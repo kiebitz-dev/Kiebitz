@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDna, weakestAxis } from "./dna";
+import { buildDna, dampedAxes, weakestAxis } from "./dna";
 import { buildInsights } from "./stats";
 import type { DeepInsights } from "./insights";
 import { DEMO_RECORDS, demoDeepInsights } from "../pages/insights/demo";
@@ -60,5 +60,15 @@ describe("Spieler-DNA", () => {
   it("gibt ohne jede belastbare Achse null zurück", () => {
     const axes = buildDna(demoDeepInsights(), live).map((a) => ({ ...a, reliable: false }));
     expect(weakestAxis(axes)).toBeNull();
+  });
+
+  it("nennt genau die Achsen ohne Datengrundlage als gedämpft", () => {
+    const deep = demoDeepInsights();
+    deep.time.games = 1;
+    deep.time.moves = 5;
+    const axes = buildDna(deep, live);
+    const damped = dampedAxes(axes).map((a) => a.key);
+    expect(damped).toContain("time");
+    expect(damped).toEqual(axes.filter((a) => !a.reliable).map((a) => a.key));
   });
 });

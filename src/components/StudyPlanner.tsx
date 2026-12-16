@@ -28,6 +28,7 @@ import {
   dayStart,
   defaultUntil,
   useStudyPlanner,
+  dayMinutesLabel,
   DAY_MS,
   EMPTY_TEMPLATE,
   REPEAT_LABEL,
@@ -151,11 +152,14 @@ export default function StudyPlanner({
   proposalAction,
   /** Vorgeschlagene Länge einer von Hand geplanten Einheit, aus dem Budget. */
   suggestMinutes,
+  /** Tagesziel des Coachs für Tage ohne eigene Einheiten. */
+  coachMinutes,
 }: {
   desktop: boolean;
   proposal?: ReactNode;
   proposalAction?: ReactNode;
   suggestMinutes?: (areas: Area[]) => number;
+  coachMinutes?: (day: string) => number;
 }) {
   const { locale, t } = useI18n();
   const mobile = useMobileShell();
@@ -202,7 +206,7 @@ export default function StudyPlanner({
     removeTemplate,
     planTemplate,
     saveTemplate,
-  } = useStudyPlanner({ desktop, suggestMinutes });
+  } = useStudyPlanner({ desktop, suggestMinutes, coachMinutes });
 
   // Erst nach dem Aufklappen scrollen · vorher ist die Liste noch leer und
   // stünde nach dem Ausklappen wieder halb außerhalb des Bildes.
@@ -405,14 +409,10 @@ export default function StudyPlanner({
                   )}
 
                   <span className="mt-2 hidden text-[10.5px] tabular-nums text-ink2 min-[1100px]:block">
-                    {future
-                      ? row.planned > 0
-                        ? t("st.dayPlanned", { m: deInt(row.planned) })
-                        : t("st.dayNothing")
-                      : t("st.dayActualPlanned", {
-                          a: deInt(row.measured),
-                          m: deInt(row.planned),
-                        })}
+                    {(() => {
+                      const label = dayMinutesLabel(row, future);
+                      return t(label.key, { a: deInt(label.a), m: deInt(label.m) });
+                    })()}
                   </span>
                 </button>
               );
@@ -438,12 +438,10 @@ export default function StudyPlanner({
               </span>
               <span className="flex items-center gap-2">
                 <span className="text-[11.5px] tabular-nums text-ink3 min-[1100px]:hidden">
-                  {selectedRow.day > today
-                    ? t("st.dayPlanned", { m: deInt(selectedRow.planned) })
-                    : t("st.dayActualPlanned", {
-                        a: deInt(selectedRow.measured),
-                        m: deInt(selectedRow.planned),
-                      })}
+                  {(() => {
+                    const label = dayMinutesLabel(selectedRow, selectedRow.day > today);
+                    return t(label.key, { a: deInt(label.a), m: deInt(label.m) });
+                  })()}
                 </span>
                 <button
                   type="button"

@@ -196,6 +196,9 @@ export function weakestTheme(
     .sort((a, b) => a.rate - b.rate)[0]?.theme;
 }
 
+/** Grobe Dauer einer Aufgabe · rechnet Taktikminuten in Puzzles um und zurück. */
+export const MINUTES_PER_PUZZLE = 1.5;
+
 /**
  * Das Band, in dem Training wirkt: schwer genug, dass es weh tut, leicht
  * genug, dass es gelingt. Gemessen an der eigenen Trefferquote, nicht an einer
@@ -224,7 +227,7 @@ export function puzzleDose(
           ? [rating, rating + 250]
           : [rating - 100, rating + 150];
 
-  const perWeek = minutesPerWeek / 1.5;
+  const perWeek = minutesPerWeek / MINUTES_PER_PUZZLE;
   const days = Math.max(1, trainingDays);
   return {
     minRating: Math.max(400, Math.round(low)),
@@ -273,6 +276,11 @@ function minutesOf(allocation: AreaNeed[], area: Area): number {
   return allocation.find((need) => need.area === area)?.minutes ?? 0;
 }
 
+/** Länge einer Einheit an einem Trainingstag · Wochensoll ÷ Trainingstage, mindestens zehn Minuten. */
+function sessionOf(allocation: AreaNeed[], area: Area, trainingDays: number): number {
+  return Math.max(10, Math.round(minutesOf(allocation, area) / Math.max(1, trainingDays)));
+}
+
 function toPrescription(
   finding: Finding,
   area: Area,
@@ -281,7 +289,7 @@ function toPrescription(
   trainingDays: number
 ): Prescription {
   const minutes = minutesOf(allocation, area);
-  const perSession = Math.max(10, Math.round(minutes / Math.max(1, trainingDays)));
+  const perSession = sessionOf(allocation, area, trainingDays);
   // Das Motiv des Befunds hat Vorrang · es ist das konkretere. Sonst nimmt die
   // Dosis das schwächste gemessene Motiv.
   const theme = finding.action?.theme ?? dose?.theme;
@@ -712,4 +720,69 @@ export function buildPlan(input: PlanInput): TrainingPlan {
     rating,
     trainingDayCount: dayCount,
   };
+}
+
+// ── Coach-Tag ───────────────────────────────────────────────────────────────
+
+/** Eine Aufgabe des Coachs für einen Trainingstag. */
+export interface CoachItem {
+  /** Die Verordnung dahinter. */
+  id: string;
+  area: Area;
+  /** Vorgesehene Minuten an diesem Tag. */
+  minutes: number;
+  /** Bei Taktik: die Puzzle-Tagesdosis, dieselbe Zahl wie in der Verordnung. */
+  puzzles?: number;
+}
+
+export interface CoachDay {
+  /** Summe der Aufgaben · das Tagesziel, wenn nichts von Hand geplant ist. */
+  minutes: number;
+  items: CoachItem[];
+}
+
+/**
+ * Was der Coach für einen Trainingstag vorsieht · die eine Quelle für Coach,
+ * Wochenplan und Tagesliste.
+ *
+ * Vorher waren das drei Ebenen: Der Coach verordnete „9 Puzzles" und „10 Min.
+ * Repertoire", der Wochenplan kannte nur Einheiten aus dem Kalender und stand
+ * ohne sie bei „3 von 0 Min.", und die Tagesliste rechnete wieder für sich.
+ * Hier wird aus denselben Verordnungen, derselben Allokation und derselben
+ * Puzzle-Dosis eine Tagesliste mit Minuten.
+ */
+export function coachDay(
+  plan: Pick<TrainingPlan, "prescriptions" | "allocation" | "dose" | "trainingDayCount">
+): CoachDay {
+  const days = plan.trainingDayCount;
+  const items: CoachItem[] = plan.prescriptions.map((prescription) => {
+    const { area } = prescription;
+    if (area === "tactics" && plan.dose) {
+      return {
+        id: prescription.id,
+        area,
+        minutes: Math.round(plan.dose.perDay * MINUTES_PER_PUZZLE),
+        puzzles: plan.dose.perDay,
+      };
+    }
+    const perSession = sessionOf(plan.allocation, area, days);
+    return {
+      id: prescription.id,
+      area,
+      // Dieselbe Zahl, die in der Verordnung steht · Endspiele mit ihrer
+      // Mindestlänge von einer Viertelstunde.
+      minutes: area === "endgames" ? Math.max(15, perSession) : perSession,
+    };
+  });
+  return { minutes: items.reduce((sum, item) => sum + item.minutes, 0), items };
+}
+
+/**
+ * Das Coach-Ziel eines Kalendertags (`YYYY-MM-DD`) · 0 an Tagen, die in den
+ * Einstellungen kein Trainingstag sind. Ohne Vorgabe ist jeder Tag einer.
+ */
+export function coachMinutesOn(day: string, coach: CoachDay, trainingDays: boolean[]): number {
+  if (!trainingDays.some(Boolean)) return coach.minutes;
+  const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return trainingDays[weekday] ? coach.minutes : 0;
 }

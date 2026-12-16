@@ -846,6 +846,7 @@ pub fn run() {
             refdb::refdb_query,
             refdb::refdb_game,
             endgame::endgame_move,
+            endgame::endgame_reply,
             endgame::endgame_record,
             endgame::endgame_stats,
             play::play_move,

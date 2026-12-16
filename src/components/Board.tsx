@@ -115,6 +115,9 @@ type BoardBadge = {
  * nichts. Woher Grund und Ausgang kommen, steht in `lib/boardEnd.ts`; wie sie
  * in dieser Ansicht heißen, in `useBoardEndView`.
  */
+/** So lange steht der Satz zum Partieende auf dem Brett. */
+export const END_STRIP_MS = 4000;
+
 export type BoardEndView = {
   /** Feld des betroffenen Königs; ohne Feld bleibt nur der Streifen. */
   square: string | null;
@@ -1134,6 +1137,15 @@ export default function Board({
     if (endDismissed) setEndDismissed(false);
   }
   const endSquare = end?.square && /^[a-h][1-8]$/.test(end.square) ? end.square : null;
+  // Nach ein paar Sekunden räumt der Streifen das Brett von selbst. Er lag
+  // auf der zweiten Reihe von unten und verdeckte dort Felder, solange man
+  // die Schlussstellung ansah · gesagt ist der Satz nach dem ersten Lesen,
+  // das Zeichen auf dem König bleibt stehen.
+  useEffect(() => {
+    if (!endKey || endDismissed) return;
+    const timer = setTimeout(() => setEndDismissed(true), END_STRIP_MS);
+    return () => clearTimeout(timer);
+  }, [endKey, endDismissed]);
 
   return (
     <div

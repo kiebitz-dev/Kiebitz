@@ -41,6 +41,10 @@ export default function RatingHistoryCard({
   // Eine Reihe ohne Stützpunkt im Zeitraum zieht keine Linie · sie steht in
   // der Tabelle trotzdem da, damit man sieht, dass sie ruht.
   const drawn = visible.filter((series) => data.history.some((point) => point[series.key] != null));
+  // Modi ohne Partie im Zeitraum stehen nicht als (durchgestrichene) Zeile in
+  // der Tabelle, sondern gesammelt in einer blassen Zeile darunter.
+  const played = data.summaries.filter((row) => row.games > 0);
+  const idle = data.summaries.filter((row) => row.games === 0);
 
   return (
     <Card
@@ -85,7 +89,7 @@ export default function RatingHistoryCard({
                 </tr>
               </thead>
               <tbody>
-                {data.summaries.map((row) => {
+                {played.map((row) => {
                   const on = !hidden.has(row.series.id);
                   const color = RATING_COLORS[row.series.id] ?? chart.draw;
                   return (
@@ -147,6 +151,11 @@ export default function RatingHistoryCard({
               </tbody>
             </table>
           </div>
+          {idle.length > 0 && (
+            <p className="mt-2 text-[11.5px] text-ink3">
+              {t("ins.ratingNoGames", { list: idle.map((row) => row.series.label).join(", ") })}
+            </p>
+          )}
           <p className="mt-2 text-[11.5px] leading-relaxed text-ink3">{t("ins.ratingNote")}</p>
         </>
       )}

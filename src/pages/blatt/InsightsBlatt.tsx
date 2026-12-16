@@ -53,6 +53,8 @@ export interface DnaZeile {
   wert: number;
   /** Dasselbe Maß für das Gegnerfeld · null, wo es sich nicht rechnen lässt. */
   feld: number | null;
+  /** Zu wenig Daten · die Zeile steht blass, mit Sternchen und Legende. */
+  gedaempft?: boolean;
 }
 
 export interface Kennzahl {
@@ -206,10 +208,17 @@ export default function InsightsBlatt({
             index === dna.length - 1 ? "" : "border-b border-line"
           }`}
         >
-          <span className="w-[86px] flex-none truncate text-ink2">{zeile.name}</span>
+          <span
+            className={`w-[86px] flex-none truncate ${zeile.gedaempft ? "italic text-ink3" : "text-ink2"}`}
+            title={zeile.gedaempft ? t("dna.damped") : undefined}
+            data-damped={zeile.gedaempft ? "" : undefined}
+          >
+            {zeile.name}
+            {zeile.gedaempft && " *"}
+          </span>
           <span className="relative h-[11px] min-w-0 flex-1 border-b border-line2">
             <span
-              className="absolute bottom-0 start-0 h-[9px] bg-ink"
+              className={`absolute bottom-0 start-0 h-[9px] ${zeile.gedaempft ? "bg-ink3 opacity-40" : "bg-ink"}`}
               style={{ width: `${Math.max(0, Math.min(100, zeile.wert))}%` }}
             />
             {zeile.feld != null && (
@@ -222,7 +231,11 @@ export default function InsightsBlatt({
               />
             )}
           </span>
-          <span className="blatt-zahl w-[26px] flex-none text-end text-[13.5px] text-ink">
+          <span
+            className={`blatt-zahl w-[26px] flex-none text-end text-[13.5px] ${
+              zeile.gedaempft ? "text-ink3" : "text-ink"
+            }`}
+          >
             {zeile.wert}
           </span>
           <span
@@ -233,6 +246,16 @@ export default function InsightsBlatt({
           </span>
         </div>
       ))}
+      {dna.some((zeile) => zeile.gedaempft) && (
+        <div className="mt-2.5 text-[10.5px] italic leading-[1.6] text-ink3" data-testid="dna-damped">
+          {t("dna.dampedLegend", {
+            axes: dna
+              .filter((zeile) => zeile.gedaempft)
+              .map((zeile) => zeile.name)
+              .join(", "),
+          })}
+        </div>
+      )}
       <div className="mt-2.5 text-[10.5px] leading-[1.6] text-ink3">{dnaNote}</div>
     </div>
   );

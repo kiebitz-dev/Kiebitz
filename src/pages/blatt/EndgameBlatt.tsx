@@ -59,6 +59,15 @@ export interface EndgameBlattProps {
   /** Stand der Aufgabe · rechts neben dem eigenen Namen. */
   stand: ReactNode;
   brett: ReactNode;
+  /** Die Züge der laufenden Aufgabe, fertig nummeriert · leer vor dem ersten. */
+  zuege: string[];
+  /** Index des Zuges, mit dem das Urteil kippte · er ist hervorgehoben. */
+  markiert: number | null;
+  /**
+   * Was die Engine von der Stellung hält, gemessen am Ziel · null ohne Engine
+   * oder vor dem ersten eigenen Zug. `gut` heißt: das Ziel ist noch drin.
+   */
+  lage: { text: string; gut: boolean } | null;
   hinweis: string;
   /**
    * Ob der Hinweis aufgedeckt ist · verdeckt ist der Normalfall.
@@ -76,7 +85,7 @@ export interface EndgameBlattProps {
   aktiv: string;
   gemeistert: number;
   gesamt: number;
-  schalter: { label: ReactNode; onClick?: () => void; betont?: boolean }[];
+  schalter: { label: ReactNode; onClick?: () => void; betont?: boolean; titel?: string }[];
   /**
    * Die Nebengriffe zum Brett · teilen und der Fokus. Sie kommen fertig von
    * der Seite herein, wie in der Analyse: Der Modus soll die beiden Wege nicht
@@ -108,6 +117,9 @@ export default function EndgameBlatt({
   unten,
   stand,
   brett,
+  zuege,
+  markiert,
+  lage,
   hinweis,
   hinweisOffen,
   onHinweis,
@@ -146,6 +158,28 @@ export default function EndgameBlatt({
       <div className="mt-3">
         <Schalterreihe eintraege={schalter} griffe={nebengriffe} />
       </div>
+      {/* Urteil und Zugliste · eine Zeile Notation wie im Buch, der Zug,
+          mit dem das Urteil kippte, in der Farbe des Urteils. */}
+      {lage && (
+        <div data-testid="endgame-hold" className={`mt-2.5 text-[12.5px] ${lage.gut ? "text-accent" : "text-loss"}`}>
+          {lage.text}
+        </div>
+      )}
+      {zuege.length > 0 && (
+        <div data-testid="endgame-moves" className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="blatt-feld flex-none text-ink3">{t("eg.moves")}</span>
+          {zuege.map((teil, index) => (
+            <span
+              key={index}
+              className={`buch notation text-[13px] leading-[1.5] ${
+                index === markiert ? (lage?.gut ? "text-accent" : "text-loss") : "text-ink2"
+              }`}
+            >
+              {teil}
+            </span>
+          ))}
+        </div>
+      )}
     </>
   );
 

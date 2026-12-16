@@ -53,6 +53,7 @@ function EngineLineCard({
   line,
   onMove,
   blatt = false,
+  dicht = false,
 }: {
   blackToMove: boolean;
   depthLabel: string;
@@ -61,8 +62,10 @@ function EngineLineCard({
   onMove?: (uci: string) => void;
   /** Buchsatz statt Kachel · siehe die Anmerkung am Bauteil unten. */
   blatt?: boolean;
+  /** Eine Zeile je Variante · siehe die Anmerkung am Bauteil unten. */
+  dicht?: boolean;
 }) {
-  const content = blatt ? (
+  const content = blatt || dicht ? (
     /* Eine Variante steht im Buch als Zeile: die Bewertung vorn, die Züge im
        Fließsatz dahinter, die Tiefe am Rand. Kein Kasten — die Haarlinie
        darunter trennt sie von der nächsten. */
@@ -89,7 +92,9 @@ function EngineLineCard({
   const firstMove = info.pv[0];
   const klasse = blatt
     ? "w-full border-b border-line py-[7px] text-left"
-    : "w-full rounded-lg border border-line bg-panel2 px-3 py-2 text-left";
+    : dicht
+      ? "w-full rounded-md border border-line bg-panel2 px-2.5 py-1 text-left"
+      : "w-full rounded-lg border border-line bg-panel2 px-3 py-2 text-left";
 
   return onMove && firstMove ? (
     <button
@@ -120,6 +125,7 @@ export default function LiveEngine({
   onBestMove,
   onMove,
   blatt = false,
+  dicht = false,
   verdeckt = false,
 }: {
   fen: string;
@@ -139,6 +145,14 @@ export default function LiveEngine({
    * Engine-Anschluss wäre ein zweiter Ort, an dem dieselbe Suche startet.
    */
   blatt?: boolean;
+  /**
+   * Jede Variante auf einer Zeile statt als zweizeilige Kachel.
+   *
+   * Steht die Engine in der Analyse neben dem Brett über der Zugliste, teilt
+   * sie sich die Höhe des Bretts mit ihr. Drei Kacheln nahmen dort gut 300 px
+   * und schoben die Zugliste auf ein Fenster von wenigen Zeilen.
+   */
+  dicht?: boolean;
   /**
    * Die Linien verdecken, die Engine aber weiterrechnen lassen.
    *
@@ -371,7 +385,9 @@ export default function LiveEngine({
           <span className="shrink-0 truncate">{stand}</span>
         </header>
       ) : (
-        <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <header
+          className={`flex items-center justify-between gap-3 border-b border-line ${dicht ? "px-3 py-2" : "px-4 py-3"}`}
+        >
           <h2 className="flex items-center gap-2 text-[13px] font-medium text-ink2">
             <Cpu size={15} className={lit ? "text-accent" : "text-ink3"} />
             {t("eng.title")}
@@ -392,10 +408,10 @@ export default function LiveEngine({
         </header>
       )}
 
-      <div className={blatt ? "pt-2.5" : "p-4"}>
+      <div className={blatt ? "pt-2.5" : dicht ? "px-3 py-2.5" : "p-4"}>
         {available ? (
           <>
-            <div className={`flex items-center justify-between ${blatt ? "mb-1" : "mb-3"}`}>
+            <div className={`flex items-center justify-between ${blatt ? "mb-1" : dicht ? "mb-2" : "mb-3"}`}>
               <button
                 onClick={() => setRunning((r) => !r)}
                 className={
@@ -418,7 +434,7 @@ export default function LiveEngine({
               </span>
             </div>
 
-            <div className={blatt ? "flex flex-col" : "flex flex-col gap-2"}>
+            <div className={blatt ? "flex flex-col" : dicht ? "flex flex-col gap-1" : "flex flex-col gap-2"}>
               {verdeckt ? (
                 <div
                   className={
@@ -439,6 +455,7 @@ export default function LiveEngine({
                       line={pvToSan(fen, l.pv)}
                       onMove={onMove}
                       blatt={blatt}
+                      dicht={dicht}
                     />
                   ))
                 : running && (
@@ -456,10 +473,17 @@ export default function LiveEngine({
           </>
         ) : (
           <>
-            <div className={blatt ? "flex flex-col" : "flex flex-col gap-2.5"}>
+            <div className={blatt ? "flex flex-col" : dicht ? "flex flex-col gap-1" : "flex flex-col gap-2.5"}>
               {demoLines.map((l, i) =>
-                blatt ? (
-                  <div key={i} className="flex items-baseline gap-2.5 border-b border-line py-[7px]">
+                blatt || dicht ? (
+                  <div
+                    key={i}
+                    className={
+                      blatt
+                        ? "flex items-baseline gap-2.5 border-b border-line py-[7px]"
+                        : "flex items-baseline gap-2.5 rounded-md border border-line bg-panel2 px-2.5 py-1"
+                    }
+                  >
                     <span className="blatt-zahl w-[46px] shrink-0 text-[13px] font-medium text-accent">
                       {l.eval}
                     </span>
@@ -484,7 +508,7 @@ export default function LiveEngine({
             {!capture && (
               <p
                 className={`text-[11.5px] leading-relaxed text-ink3 ${
-                  blatt ? "mt-2.5" : "mt-3 border-t border-line pt-3"
+                  blatt ? "mt-2.5" : dicht ? "mt-2" : "mt-3 border-t border-line pt-3"
                 }`}
               >
                 {engine.mode === "web" ? t("eng.webHint") : t("eng.notFound")}

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Chess } from "chess.js";
 import {
   CheckCircle2,
+  CornerUpLeft,
   Crown,
   Lightbulb,
   Loader2,
@@ -22,7 +23,20 @@ import {
 } from "../data/endgames";
 import { useBackendInfo } from "../lib/backend";
 import { useI18n, type Key } from "../lib/i18n";
-import { endgameMove, endgameRecord, endgameStats, type DrillStat } from "../lib/endgame";
+import {
+  endgameMove,
+  endgameRecord,
+  endgameReply,
+  endgameStats,
+  holdStatus,
+  outcomeFromReply,
+  plyOffset,
+  takebackPlies,
+  type DrillStat,
+  type HoldVerdict,
+  type MoveOutcome,
+} from "../lib/endgame";
+import { notationParts } from "../lib/notation";
 import Board from "../components/Board";
 import ShareDialog, { type ShareSubject } from "../components/ShareDialog";
 import { useBoardEndView } from "../components/BoardEndView";
@@ -41,6 +55,24 @@ import { useMobileShell } from "../components/MobileShell";
 /** Die Aufgabe im Buchsatz kommt nach · siehe Dashboard.tsx. */
 import { LeereSeite } from "../components/blatt/LeereSeite";
 const EndgameBlatt = lazy(() => import("./blatt/EndgameBlatt"));
+
+/** Das Urteil über die Stellung in Worten · siehe `holdStatus` in lib/endgame.ts. */
+const HOLD_KEY: Record<HoldVerdict, Key> = {
+  winHeld: "eg.holdWin",
+  winToDraw: "eg.holdWinToDraw",
+  drawHeld: "eg.holdDraw",
+  drawToWin: "eg.holdDrawToWin",
+  lost: "eg.holdLost",
+};
+
+/** Ob das Urteil zum Ziel passt · gehalten grün, verspielt rot. */
+const HOLD_GOOD: Record<HoldVerdict, boolean> = {
+  winHeld: true,
+  winToDraw: false,
+  drawHeld: true,
+  drawToWin: true,
+  lost: false,
+};
 
 const CATEGORY_KEY: Record<EndgameCategory, Key> = {
   mates: "eg.catMates",
@@ -67,6 +99,8 @@ interface SavedDrill {
   moves: string[];
   status: Status;
   endMsg: Key | null;
+  /** Engine-Urteile über die eigenen Züge · fehlt in älteren Einträgen. */
+  outcomes?: MoveOutcome[];
 }
 
 interface ResumedDrill {
@@ -75,6 +109,7 @@ interface ResumedDrill {
   lastMove: { from: string; to: string } | null;
   status: Status;
   endMsg: Key | null;
+  outcomes: MoveOutcome[];
 }
 
 function readCurrentDrill(): ResumedDrill | null {
@@ -98,6 +133,9 @@ function readCurrentDrill(): ResumedDrill | null {
       lastMove,
       status: saved.status === "thinking" ? "playing" : saved.status,
       endMsg: saved.endMsg ?? null,
+      outcomes: Array.isArray(saved.outcomes)
+        ? saved.outcomes.filter((o) => o && o.ply < saved.moves.length)
+        : [],
     };
   } catch {
     /* Storage nicht verfügbar oder Eintrag passt nicht mehr */
@@ -143,6 +181,12 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
   const [status, setStatus] = useState<Status>(resumed?.status ?? "playing");
   const [endMsg, setEndMsg] = useState<Key | null>(resumed?.endMsg ?? null);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Was die Engine nach jedem eigenen Zug von der Stellung hält · die
+   * Bewertung kommt mit ihrer Antwort (`endgameReply`). Ohne Engine bleibt
+   * die Liste leer, und die Anzeige fällt weg.
+   */
+  const [outcomes, setOutcomes] = useState<MoveOutcome[]>(resumed?.outcomes ?? []);
   const [selected, setSelected] = useState<string | null>(null);
   /** Zuletzt gezogener Zug · eigener wie Engine-Antwort, für die Markierung. */
   const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(
@@ -197,8 +241,9 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
       moves: chessRef.current.history(),
       status: status === "thinking" ? "playing" : status,
       endMsg,
+      outcomes,
     });
-  }, [drill, fen, status, endMsg]);
+  }, [drill, fen, status, endMsg, outcomes]);
 
   /** Prüft auf Partieende; true, wenn der Drill vorbei ist. */
   const checkEnd = (d: EndgameDrill): boolean => {
@@ -240,9 +285,19 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
     if (!desktop) return; // Web-Preview: der Spieler zieht beide Seiten.
     const run = runRef.current;
     setStatus("thinking");
-    endgameMove(chessRef.current.fen())
-      .then((uci) => {
+    endgameReply(chessRef.current.fen())
+      .then((reply) => {
         if (run !== runRef.current) return;
+        const uci = reply.bestmove;
+        // Die Bewertung gilt der Stellung nach dem eigenen Zug · beginnt die
+        // Engine die Aufgabe, gibt es keinen, über den sie urteilen könnte.
+        const played = chessRef.current.history({ verbose: true });
+        const own = played[played.length - 1];
+        const outcome = outcomeFromReply(reply);
+        if (own && outcome && own.color === (d.side === "white" ? "w" : "b")) {
+          const ply = played.length - 1;
+          setOutcomes((list) => [...list.filter((o) => o.ply < ply), { ply, outcome }]);
+        }
         const move = chessRef.current.move({
           from: uci.slice(0, 2),
           to: uci.slice(2, 4),
@@ -279,6 +334,7 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
     setStatus("playing");
     setEndMsg(null);
     setError(null);
+    setOutcomes([]);
     setSelected(null);
     setHintMove(null);
     setHintOpen(false);
@@ -307,6 +363,113 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
     if (desktop && c.turn() !== userColor) engineTurn(drill);
     return true;
   };
+
+  /**
+   * Nimmt den letzten eigenen Zug zurück · samt der Engine-Antwort darauf.
+   *
+   * Rechnet die Engine noch, wird ihre Antwort verworfen (`runRef`). Auch
+   * nach dem Schluss geht das: Wer das Patt übersehen hat, soll den Zug davor
+   * noch einmal ziehen dürfen, statt die ganze Aufgabe neu zu beginnen. Der
+   * Versuch ist dann schon verbucht · zurückgenommen wird das Brett, nicht die
+   * Statistik. Der Merker folgt von selbst, weil er an `fen` hängt.
+   */
+  const takebackCount = takebackPlies(
+    chessRef.current.history({ verbose: true }).map((m) => m.color),
+    userColor,
+    desktop
+  );
+  const takeback = () => {
+    const c = chessRef.current;
+    const n = takebackPlies(
+      c.history({ verbose: true }).map((m) => m.color),
+      userColor,
+      desktop
+    );
+    if (n === 0) return;
+    runRef.current += 1;
+    for (let i = 0; i < n; i++) c.undo();
+    const rest = c.history({ verbose: true });
+    const prev = rest[rest.length - 1];
+    setFen(c.fen());
+    setLastMove(prev ? { from: prev.from, to: prev.to } : null);
+    setOutcomes((list) => list.filter((o) => o.ply < rest.length));
+    setStatus("playing");
+    setEndMsg(null);
+    setError(null);
+    setSelected(null);
+    setHintMove(null);
+  };
+  const takebackRef = useRef(takeback);
+  takebackRef.current = takeback;
+
+  // Pfeil nach links (oder Rücktaste) nimmt zurück · derselbe Griff wie beim
+  // Bauen einer Repertoire-Variante. Tippt jemand in ein Feld, gehört die
+  // Taste dem Feld.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowLeft" && event.key !== "Backspace") return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      event.preventDefault();
+      takebackRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  /**
+   * Zugliste und Urteil · für beide Fassungen aus denselben Zahlen.
+   *
+   * `fen` steht in den Abhängigkeiten, weil die Züge im Ref leben: Jeder Zug
+   * und jede Rücknahme ändert die Stellung und damit die Liste.
+   */
+  const moveTokens = useMemo(
+    () => notationParts(chessRef.current.history(), locale, plyOffset(drill.fen)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fen, drill, locale]
+  );
+  const hold = desktop ? holdStatus(drill.goal, outcomes) : null;
+  /** Der Zug, mit dem das Urteil kippte · mit eigener Zugnummer („12…Kd5"). */
+  const holdMove =
+    hold?.changedAt != null
+      ? notationParts(
+          [chessRef.current.history()[hold.changedAt] ?? ""],
+          locale,
+          plyOffset(drill.fen) + hold.changedAt
+        )[0]
+      : null;
+  const holdText = hold
+    ? holdMove
+      ? `${t(HOLD_KEY[hold.verdict])} · ${t("eg.holdSince", { move: holdMove })}`
+      : t(HOLD_KEY[hold.verdict])
+    : null;
+
+  /**
+   * Die Zugliste der laufenden Aufgabe · kompakt, nummeriert, nur zum Lesen.
+   * Der Zug, mit dem das Urteil kippte, ist markiert. Gesetzt wird über
+   * `notationParts`, dieselbe Nummerierung wie in den Varianten der Analyse.
+   */
+  const moveList = (): ReactNode =>
+    moveTokens.length === 0 ? null : (
+      <div data-testid="endgame-moves" className="mt-2.5 flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
+        <span className="me-1 flex-none text-[11px] text-ink3">{t("eg.moves")}</span>
+        {moveTokens.map((teil, index) => (
+          <span
+            key={index}
+            className={`rounded px-1 font-mono text-[12px] ${
+              hold && index === hold.changedAt
+                ? HOLD_GOOD[hold.verdict]
+                  ? "bg-accent-soft text-accent"
+                  : "bg-loss-soft text-loss"
+                : "text-ink2"
+            }`}
+          >
+            {teil}
+          </span>
+        ))}
+      </div>
+    );
 
   const onSquareClick = (square: string) => {
     if (status !== "playing") return;
@@ -483,8 +646,40 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
       </>
     );
 
+  /**
+   * „Zug zurücknehmen" · auf dem Telefon nur das Zeichen, sonst passt die
+   * Reihe neben „Zug zeigen" und „Neu starten" nicht mehr auf 360 px. Was es
+   * tut, sagen Titel und vorlesbarer Name.
+   */
+  const takebackButton = (
+    <Button
+      onClick={takeback}
+      disabled={takebackCount === 0}
+      title={t("eg.takebackHint")}
+      label={t("eg.takeback")}
+      className={`shrink-0 max-sm:px-2.5 ${takebackCount === 0 ? "opacity-50" : ""}`}
+    >
+      <CornerUpLeft size={14} />
+      <span className="max-sm:hidden">{t("eg.takeback")}</span>
+    </Button>
+  );
+
+  /** Urteil der Engine über die Stellung · fehlt ohne Engine ganz. */
+  const holdLine = holdText ? (
+    <div
+      data-testid="endgame-hold"
+      className={`mt-2.5 flex items-center gap-2 text-[12.5px] ${
+        hold && HOLD_GOOD[hold.verdict] ? "text-accent" : "text-loss"
+      }`}
+    >
+      <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full bg-current" />
+      <span className="min-w-0">{holdText}</span>
+    </div>
+  ) : null;
+
   const drillActions = (inFocus: boolean) => {
     return (
+      <>
       <div className="mt-3 min-h-[52px]">
         {status === "solved" || status === "failed" ? (
           /* Der Schlussstand · Urteil und die Wege, die daraus folgen.
@@ -518,6 +713,7 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
               {endMsg ? t(endMsg) : ""}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
+              {takebackButton}
               <Button onClick={() => start(drill)}>
                 <RotateCcw size={14} /> {t("eg.retry")}
               </Button>
@@ -554,6 +750,7 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
                   {t("eg.hintMove")}
                 </Button>
               )}
+              {takebackButton}
               <Button onClick={() => start(drill)}>
                 <RotateCcw size={14} /> {t("eg.restart")}
               </Button>
@@ -577,6 +774,9 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
           </>
         )}
       </div>
+      {holdLine}
+      {moveList()}
+      </>
     );
   };
 
@@ -618,6 +818,9 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
                   : ""
           }
           brett={drillBoard("endgame")}
+          zuege={moveTokens}
+          markiert={hold?.changedAt ?? null}
+          lage={holdText ? { text: holdText, gut: !!hold && HOLD_GOOD[hold.verdict] } : null}
           hinweis={drillText(drill.hint, locale)}
           hinweisOffen={hintOpen}
           onHinweis={() => setHintOpen((offen) => !offen)}
@@ -635,6 +838,11 @@ export default function Endgame({ initialCategory }: { initialCategory?: Endgame
           gemeistert={mastered}
           gesamt={ENDGAME_DRILLS.length}
           schalter={[
+            {
+              label: t("eg.takeback"),
+              titel: t("eg.takebackHint"),
+              onClick: takebackCount > 0 ? takeback : undefined,
+            },
             { label: t("eg.restart"), onClick: () => start(drill) },
             ...(desktop && status === "playing"
               ? [{ label: t("eg.hintMove"), onClick: showHint }]

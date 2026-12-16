@@ -154,3 +154,11 @@ export function weakestAxis(axes: DnaAxis[]): DnaAxis | null {
   if (usable.length === 0) return null;
   return [...usable].sort((a, b) => a.value - b.value)[0];
 }
+
+/**
+ * Die gedämpften Achsen · zu wenig Daten für eine belastbare Zahl. Die
+ * Oberfläche markiert sie im Diagramm und nennt sie in der Legende.
+ */
+export function dampedAxes(axes: DnaAxis[]): DnaAxis[] {
+  return axes.filter((a) => !a.reliable);
+}

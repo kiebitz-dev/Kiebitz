@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import Board from "./Board";
+import Board, { END_STRIP_MS } from "./Board";
 
 const soundMock = vi.hoisted(() => ({ played: [] as string[] }));
 vi.mock("../lib/sound", () => ({
@@ -383,6 +383,21 @@ describe("Board end overlay", () => {
       <Board boardId="test" fen={FEN} width={400} end={{ ...END, label: "Remis durch Patt" }} />
     );
     expect(screen.getByText("Remis durch Patt")).toBeTruthy();
+  });
+
+  it("clears the strip off the board after a few seconds", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Board boardId="test" fen={FEN} width={400} end={END} />);
+      expect(screen.getByText("Schwarz gewinnt durch Matt")).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(END_STRIP_MS);
+      });
+      expect(screen.queryByText("Schwarz gewinnt durch Matt")).toBeNull();
+      expect(screen.getByTestId("board-end-mark")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the marker alone when there is no sentence to show", () => {

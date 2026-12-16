@@ -75,6 +75,7 @@ import ShareDialog, { type ShareSubject } from "../components/ShareDialog";
 import type { SharePayload } from "../lib/share/codec";
 import { useBoardEndView } from "../components/BoardEndView";
 import { endForPosition, gameEnd } from "../lib/boardEnd";
+import { useMediaQuery } from "../lib/media";
 import { BOARD_MAX } from "../lib/boardLayout";
 import CapturedPieces from "../components/CapturedPieces";
 import { useMobileShell } from "../components/MobileShell";
@@ -519,6 +520,11 @@ export default function Analysis({
   // Telefonbreite · einige Teile der Seite stellen sich darauf um.
   const mobile = useMobileShell();
   const diagramMode = useDiagramMode();
+  // Zwei Spalten (1100–1659 px): Die dritte Spalte fehlt, und was in ihr
+  // stünde · Engine, Bilanz, Phasen · fiel in eine Reihe unter dem Brett. Auf
+  // 1440×900 hieß das: Engine-Zeilen und Phasen-Genauigkeit erst nach dem
+  // Scrollen. Engine und Phasen stehen dort deshalb neben dem Brett.
+  const zweispaltig = useMediaQuery("(min-width: 1100px) and (max-width: 1659.98px)") && !mobile;
   // Analysebudget: die Zeit, die vor einer Partie verbracht wird. Bisher zählte
   // nur ein im Kalender abgehakter Termin · eine Engine, die im Hintergrund
   // 1.000 Partien rechnet, hat nie ein Partie-Review ersetzt, aber wer eine
@@ -590,6 +596,15 @@ export default function Analysis({
   const [progress, setProgress] = useState<AnalysisProgress | null>(null);
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Eine Meldung, die nur Bescheid gibt („Analyse abgeschlossen"), geht von
+  // selbst wieder · sie stand sonst bis zum nächsten Lauf über dem Brett.
+  // Fehler bleiben, bis man sie wegklickt.
+  const [fluechtig, setFluechtig] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice || notice !== fluechtig) return;
+    const timer = setTimeout(() => setNotice((current) => (current === notice ? null : current)), 6000);
+    return () => clearTimeout(timer);
+  }, [notice, fluechtig]);
   const [posSearch, setPosSearch] = useState<PositionSearch | null>(null);
   /**
    * ChessDB · `null`, solange die Einstellungen nicht gelesen sind.
@@ -764,13 +779,13 @@ export default function Analysis({
             )
             .catch(() => {});
         }
-        setNotice(
-          p.error
-            ? t("an.aborted", { e: p.error })
-            : p.canceled
-              ? t("an.stopped", { n: p.analyzed })
-              : t("an.finished", { n: p.analyzed })
-        );
+        const text = p.error
+          ? t("an.aborted", { e: p.error })
+          : p.canceled
+            ? t("an.stopped", { n: p.analyzed })
+            : t("an.finished", { n: p.analyzed });
+        setNotice(text);
+        setFluechtig(p.error ? null : text);
       })
     );
     return () => {
@@ -2890,17 +2905,33 @@ export default function Analysis({
     </>
   ) : null;
 
-  /** Meldung eines Laufs · dieselbe Auskunft, im Blatt ohne Kasten. */
+  /**
+   * Meldung eines Laufs · dieselbe Auskunft, im Blatt ohne Kasten.
+   *
+   * In der gewöhnlichen Fassung schwebt sie über der Seite, statt im Fluss zu
+   * stehen: Als Zeile über dem Brett schob sie es um ihre Höhe nach unten,
+   * und mit ihm die Zugtasten unter die Kante.
+   */
   const meldung = notice ? (
-    <div
-      className={
-        diagramMode
-          ? "border-b border-accent-dim pb-2 pt-2.5 text-[12.5px] text-accent"
-          : "mb-4 rounded-lg border border-accent-dim bg-accent-soft px-4 py-2.5 text-[12.5px] text-accent"
-      }
-    >
-      {notice}
-    </div>
+    diagramMode ? (
+      <div className="border-b border-accent-dim pb-2 pt-2.5 text-[12.5px] text-accent">{notice}</div>
+    ) : (
+      <div
+        role="status"
+        className="fixed right-6 top-4 z-40 flex max-w-sm items-start gap-2 rounded-lg border border-accent-dim bg-panel px-4 py-2.5 text-[12.5px] text-accent shadow-xl"
+      >
+        <span className="min-w-0 flex-1">{notice}</span>
+        <button
+          type="button"
+          onClick={() => setNotice(null)}
+          aria-label={t("common.close")}
+          title={t("common.close")}
+          className="-mr-1 shrink-0 rounded p-0.5 text-ink3 transition-colors hover:text-ink"
+        >
+          <X size={14} />
+        </button>
+      </div>
+    )
   ) : null;
 
   // ── Die kommentierte Partie ───────────────────────────────────────────────
@@ -3211,8 +3242,160 @@ export default function Analysis({
     );
   }
 
+  /** Die Bewertungskurve · als Karte unter der Zugliste oder, zweispaltig, als ihr Fuß. */
+  const verlauf = (
+    <div className="px-2 pb-1 pt-2">
+      {evalSeries.length >= 2 ? (
+        <ResponsiveContainer width="100%" height={zweispaltig ? 80 : 110}>
+          <AreaChart
+            {...chartSurface}
+            data={evalSeries}
+            margin={{ top: 4, right: 6, bottom: 0, left: 6 }}
+            onClick={(e) => e?.activeLabel != null && goToPly(Number(e.activeLabel))}
+          >
+            <XAxis dataKey="ply" hide />
+            <YAxis domain={[-6, 6]} hide />
+            <ReferenceLine y={0} stroke="var(--color-line2)" />
+            {/* Phasengrenzen: dünne Linie mit stehendem Namen. */}
+            {phaseMarkers.map((marker) => (
+              <ReferenceLine
+                key={marker.phase}
+                x={marker.ply}
+                stroke="var(--color-line2)"
+                strokeDasharray="2 3"
+                label={{
+                  value: t(`ins.phase.${marker.phase}` as Key),
+                  position: { x: 8, y: 6 },
+                  angle: -90,
+                  fill: "var(--color-ink3)",
+                  fontSize: 9.5,
+                }}
+              />
+            ))}
+            {/* Aktueller Zug. */}
+            {currentPly > 0 && currentPly <= evalSeries.length && (
+              <ReferenceLine x={currentPly} stroke="var(--color-accent)" strokeWidth={1.5} />
+            )}
+            <Tooltip
+              content={({ active, payload }) =>
+                active && payload?.length ? (
+                  <div className="rounded-md border border-line2 bg-panel3 px-2 py-1 text-[12px]">
+                    {t("an.moveTooltip", {
+                      n: Math.ceil(Number(payload[0].payload.ply) / 2),
+                      e: evalLabel(Number(payload[0].value) * 100),
+                    })}
+                  </div>
+                ) : null
+              }
+            />
+            <Area type="monotone" dataKey="eval" stroke="var(--color-accent)" strokeWidth={2}
+              fill="var(--color-accent)" fillOpacity={0.12} />
+          </AreaChart>
+        </ResponsiveContainer>
+      ) : (
+        <div
+          className={`flex items-center justify-center text-[12px] text-ink3 ${zweispaltig ? "h-[80px]" : "h-[110px]"}`}
+        >
+          {t("an.noEvalData")}
+        </div>
+      )}
+    </div>
+  );
+
+  /** Die Engine der gewöhnlichen Fassung · `dicht` neben dem Brett, siehe `zweispaltig`. */
+  const engineKarte = (dicht: boolean) => (
+    <LiveEngine
+      fen={fen}
+      demoLines={scratch || loadingGame ? [] : featuredGame.pvLines}
+      onEval={(cp, mate) => setLiveEval({ cp, mate })}
+      onBestMove={setLiveBestUci}
+      verdeckt={retryVerdeckt}
+      onMove={(uci) => playBoardMove(uci.slice(0, 2), uci.slice(2, 4), uci[4] ?? "q")}
+      dicht={dicht}
+    />
+  );
+
+  /**
+   * Genauigkeit nach Phasen. `dicht` setzt sie als Tabelle · eine Spalte je
+   * Phase, eine Zeile je Spieler. Die vier Kacheln brauchten neben dem Brett
+   * doppelt so viel Höhe, wie die Zugliste darüber hergeben kann.
+   */
+  const phasenKarte = (dicht: boolean) => {
+    if (!live) return null;
+    if (!dicht) return (
+<Card title={t("an.phaseAccuracy")}>
+              <div className="grid grid-cols-2 gap-2">
+                {accuracyCells.map(({ key, label, mine, opponent }) => (
+                  <div key={key} role="group" aria-label={label} className="min-w-0 rounded-lg bg-panel2 px-2 py-2">
+                    <div className="mb-1.5 text-center text-[10.5px] font-medium text-ink3">{label}</div>
+                    <div className="space-y-1 text-[11.5px]">
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="truncate text-ink3" title={ownPlayerName}>{ownPlayerName}</span>
+                        <span className="shrink-0 font-semibold tabular-nums text-ink2">
+                          {mine == null ? "—" : `${de(mine)} %`}
+                        </span>
+                      </div>
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="truncate text-ink3" title={game.opponent}>{game.opponent}</span>
+                        <span className="shrink-0 font-semibold tabular-nums text-ink2">
+                          {opponent == null ? "—" : `${de(opponent)} %`}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {accuracyCells.slice(1).every(({ mine, opponent }) => mine == null && opponent == null) && (
+                <p className="mt-2 text-[11.5px] leading-relaxed text-ink3">{t("an.phaseAccuracyMissing")}</p>
+              )}
+            </Card>
+    );
+    const zeilen = [
+      { name: ownPlayerName, wert: (c: (typeof accuracyCells)[number]) => c.mine },
+      { name: game.opponent, wert: (c: (typeof accuracyCells)[number]) => c.opponent },
+    ];
+    return (
+      <Card title={t("an.phaseAccuracy")} pad={false}>
+        <table className="w-full table-fixed text-[11.5px]">
+          <thead>
+            <tr className="text-[10.5px] text-ink3">
+              <th className="w-[34%]" />
+              {accuracyCells.map(({ key, label }) => (
+                <th key={key} scope="col" className="truncate px-1 pb-1 pt-2 text-right font-medium" title={label}>
+                  {label}
+                </th>
+              ))}
+              <th className="w-3" />
+            </tr>
+          </thead>
+          <tbody>
+            {zeilen.map(({ name, wert }) => (
+              <tr key={name} className="border-t border-line">
+                <th scope="row" className="truncate py-1.5 pl-4 text-left font-normal text-ink3" title={name}>
+                  {name}
+                </th>
+                {accuracyCells.map((cell) => {
+                  const v = wert(cell);
+                  return (
+                    <td key={cell.key} className="px-1 py-1.5 text-right font-semibold tabular-nums text-ink2">
+                      {v == null ? "—" : `${de(v)} %`}
+                    </td>
+                  );
+                })}
+                <td />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {accuracyCells.slice(1).every(({ mine, opponent }) => mine == null && opponent == null) && (
+          <p className="px-4 pb-2.5 text-[11.5px] leading-relaxed text-ink3">{t("an.phaseAccuracyMissing")}</p>
+        )}
+      </Card>
+    );
+  };
+
   return (
-    <div className="mx-auto max-w-[1560px] px-4 py-6 sm:px-6">
+    <div className={`mx-auto max-w-[1560px] px-4 py-6 sm:px-6 ${laufleiste && !mobile ? "board-mit-laufleiste" : ""}`}>
       {/* Kopf der Seite.
           Auf dem Desktop steht der Seitentitel links, die Partie als eine
           Zeile darunter, Herkunftslink und Ergebnis rechts an der Kante.
@@ -3304,7 +3487,15 @@ export default function Analysis({
             mit jeder langen Partie, und neben dem Brett stünde ein Meter
             Notation. Einspaltig fällt er in den normalen Fluss zurück. */}
         <div className="relative min-w-0">
-        <div className="flex min-w-0 flex-col gap-4 min-[1100px]:absolute min-[1100px]:inset-0">
+        {/* Zweispaltig endet der Stapel an den Zugtasten, nicht am
+            Zeichenschlüssel darunter · sonst rutschten Verlauf und Phasen
+            unter die Kante. 150 px sind die beiden Spielerzeilen und die
+            Leiste mit den Zugtasten. */}
+        <div
+          className="flex min-w-0 flex-col gap-4 min-[1100px]:absolute min-[1100px]:inset-0"
+          style={zweispaltig ? { maxHeight: "calc(var(--board-edge) + 150px)" } : undefined}
+        >
+          {zweispaltig && engineKarte(true)}
           {/* Die Karte füllt die Spalte, und die Zugliste füllt die Karte.
               Vorher deckelte die Liste sich selbst auf 290 px · daneben stand
               dann eine halbe Kartenhöhe leer, während die Züge in einem
@@ -3313,7 +3504,7 @@ export default function Analysis({
           <Card
             title={scratch ? t("an.freeBoard") : t("an.game")}
             pad={false}
-            className="flex min-h-0 flex-1 flex-col"
+            className={`flex flex-1 flex-col ${zweispaltig ? "min-h-[140px]" : "min-h-0"}`}
             bodyClass="flex min-h-0 flex-1 flex-col"
           >
             {/* Die Züge aus dem Link · sie stehen vor der eigenen Zugliste,
@@ -3373,83 +3564,31 @@ export default function Analysis({
                 </div>
               )}
             </div>
+            {/* Zweispaltig steht der Verlauf als Fußleiste in der Karte ·
+                eine eigene Karte kostete neben dem Brett Kopf und Abstand. */}
+            {zweispaltig && !scratch && (
+              <div className="shrink-0 border-t border-line" aria-label={t("an.evalChart")}>
+                {verlauf}
+              </div>
+            )}
           </Card>
 
           {/* Der Verlauf gehört zu einer gerechneten Partie. Am freien Brett
               gibt es keinen, und die Karte stand dort seit jeher leer unter
               der Zugliste — ein Kasten, der nur sagt, dass er nichts sagt.
               Ohne sie füllt die Zugliste die Spalte, die das Brett vorgibt. */}
-          {!scratch && (
+          {!scratch && !zweispaltig && (
           <Card title={t("an.evalChart")} pad={false}>
-            <div className="px-2 pb-1 pt-2">
-              {evalSeries.length >= 2 ? (
-                <ResponsiveContainer width="100%" height={110}>
-                  <AreaChart
-                    {...chartSurface}
-                    data={evalSeries}
-                    margin={{ top: 4, right: 6, bottom: 0, left: 6 }}
-                    onClick={(e) => e?.activeLabel != null && goToPly(Number(e.activeLabel))}
-                  >
-                    <XAxis dataKey="ply" hide />
-                    <YAxis domain={[-6, 6]} hide />
-                    <ReferenceLine y={0} stroke="var(--color-line2)" />
-                    {/* Phasengrenzen: dünne Linie mit stehendem Namen. */}
-                    {phaseMarkers.map((marker) => (
-                      <ReferenceLine
-                        key={marker.phase}
-                        x={marker.ply}
-                        stroke="var(--color-line2)"
-                        strokeDasharray="2 3"
-                        label={{
-                          value: t(`ins.phase.${marker.phase}` as Key),
-                          position: { x: 8, y: 6 },
-                          angle: -90,
-                          fill: "var(--color-ink3)",
-                          fontSize: 9.5,
-                        }}
-                      />
-                    ))}
-                    {/* Aktueller Zug. */}
-                    {currentPly > 0 && currentPly <= evalSeries.length && (
-                      <ReferenceLine x={currentPly} stroke="var(--color-accent)" strokeWidth={1.5} />
-                    )}
-                    <Tooltip
-                      content={({ active, payload }) =>
-                        active && payload?.length ? (
-                          <div className="rounded-md border border-line2 bg-panel3 px-2 py-1 text-[12px]">
-                            {t("an.moveTooltip", {
-                              n: Math.ceil(Number(payload[0].payload.ply) / 2),
-                              e: evalLabel(Number(payload[0].value) * 100),
-                            })}
-                          </div>
-                        ) : null
-                      }
-                    />
-                    <Area type="monotone" dataKey="eval" stroke="var(--color-accent)" strokeWidth={2}
-                      fill="var(--color-accent)" fillOpacity={0.12} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-[110px] items-center justify-center text-[12px] text-ink3">
-                  {t("an.noEvalData")}
-                </div>
-              )}
-            </div>
+            {verlauf}
           </Card>
           )}
+          {zweispaltig && phasenKarte(true)}
         </div>
         </div>
 
         {/* Engine-Panel + Annotationen + Positionssuche */}
         <div className="flex min-w-0 flex-col gap-4 min-[1100px]:contents">
-          <LiveEngine
-            fen={fen}
-            demoLines={scratch || loadingGame ? [] : featuredGame.pvLines}
-            onEval={(cp, mate) => setLiveEval({ cp, mate })}
-            onBestMove={setLiveBestUci}
-            verdeckt={retryVerdeckt}
-            onMove={(uci) => playBoardMove(uci.slice(0, 2), uci.slice(2, 4), uci[4] ?? "q")}
-          />
+          {!zweispaltig && engineKarte(false)}
 
           {/* Dieselbe Begründung wie beim Verlauf: Ohne Partie gibt es keine
               Urteile, und eine Bilanz aus neun Nullen ist keine Auskunft. */}
@@ -3477,34 +3616,7 @@ export default function Analysis({
           </Card>
           )}
 
-          {live && (
-            <Card title={t("an.phaseAccuracy")}>
-              <div className="grid grid-cols-2 gap-2">
-                {accuracyCells.map(({ key, label, mine, opponent }) => (
-                  <div key={key} role="group" aria-label={label} className="min-w-0 rounded-lg bg-panel2 px-2 py-2">
-                    <div className="mb-1.5 text-center text-[10.5px] font-medium text-ink3">{label}</div>
-                    <div className="space-y-1 text-[11.5px]">
-                      <div className="flex min-w-0 items-center justify-between gap-2">
-                        <span className="truncate text-ink3" title={ownPlayerName}>{ownPlayerName}</span>
-                        <span className="shrink-0 font-semibold tabular-nums text-ink2">
-                          {mine == null ? "—" : `${de(mine)} %`}
-                        </span>
-                      </div>
-                      <div className="flex min-w-0 items-center justify-between gap-2">
-                        <span className="truncate text-ink3" title={game.opponent}>{game.opponent}</span>
-                        <span className="shrink-0 font-semibold tabular-nums text-ink2">
-                          {opponent == null ? "—" : `${de(opponent)} %`}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {accuracyCells.slice(1).every(({ mine, opponent }) => mine == null && opponent == null) && (
-                <p className="mt-2 text-[11.5px] leading-relaxed text-ink3">{t("an.phaseAccuracyMissing")}</p>
-              )}
-            </Card>
-          )}
+          {!zweispaltig && phasenKarte(false)}
 
           {live && (
             <Card title={t("an.notesAndTags")}>{notizenFormular}</Card>

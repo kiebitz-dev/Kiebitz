@@ -3,7 +3,11 @@
 //! landet in `endgame_attempts`. Die Drill-Definitionen selbst leben im
 //! Frontend (`src/data/endgames.ts`) · hier gibt es nur Züge und Zahlen.
 
-use crate::{db, engine::UciEngine, settings};
+use crate::{
+    db,
+    engine::{AnalysisResult, UciEngine},
+    settings,
+};
 use rusqlite::params;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -31,12 +35,22 @@ impl EndgameEngine {
 /// Liefert den Engine-Zug (UCI) für die Gegenseite in der Stellung `fen`.
 #[tauri::command]
 pub async fn endgame_move(app: tauri::AppHandle, fen: String) -> Result<String, String> {
+    endgame_reply(app, fen).await.map(|r| r.bestmove)
+}
+
+/// Engine-Zug samt Bewertung · aus Sicht der Seite am Zug, also der Engine.
+///
+/// Die Bewertung fällt bei der Suche nach der Antwort ohnehin an. Der Trainer
+/// liest daraus, ob der letzte eigene Zug die Stellung gehalten hat, ohne die
+/// Engine ein zweites Mal zu fragen.
+#[tauri::command]
+pub async fn endgame_reply(app: tauri::AppHandle, fen: String) -> Result<AnalysisResult, String> {
     tauri::async_runtime::spawn_blocking(move || endgame_move_blocking(&app, &fen))
         .await
         .map_err(|e| format!("Engine-Zug fehlgeschlagen: {e}"))?
 }
 
-fn endgame_move_blocking(app: &tauri::AppHandle, fen: &str) -> Result<String, String> {
+fn endgame_move_blocking(app: &tauri::AppHandle, fen: &str) -> Result<AnalysisResult, String> {
     let path = crate::resolve_engine(app).ok_or("Keine Engine gefunden")?;
     let state = app.state::<EndgameEngine>();
     let mut guard = state.0.lock().map_err(|e| e.to_string())?;
@@ -57,7 +71,7 @@ fn endgame_move_blocking(app: &tauri::AppHandle, fen: &str) -> Result<String, St
         *guard = Some(uci);
     }
     match guard.as_mut().unwrap().analyze(fen, REPLY_DEPTH) {
-        Ok(r) if !r.bestmove.is_empty() && r.bestmove != "(none)" => Ok(r.bestmove),
+        Ok(r) if !r.bestmove.is_empty() && r.bestmove != "(none)" => Ok(r),
         Ok(_) => Err("Keine Züge möglich · die Partie ist beendet.".into()),
         Err(e) => {
             // Engine-Prozess gestorben · verwerfen, nächster Aufruf startet neu.

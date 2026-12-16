@@ -54,6 +54,8 @@ const StudyBlatt = lazy(() => import("./blatt/StudyBlatt"));
 import {
   buildPlan,
   buildWeekPlan,
+  coachDay,
+  coachMinutesOn,
   sessionMinutes,
   type PlannedUnit,
   type Prescription,
@@ -383,6 +385,18 @@ export default function Study({
 
   const dose = plan?.dose ?? null;
 
+  /**
+   * Der Coach als Tagesplan · dieselben Verordnungen, die oben stehen, mit
+   * Minuten und Puzzlezahl. Daraus speisen sich die Tagesliste und das Ziel
+   * ungeplanter Tage im Wochenplan (siehe `coachDay` in lib/plan.ts).
+   */
+  const coach = useMemo(() => (plan ? coachDay(plan) : null), [plan]);
+  const trainingDays = state?.trainingDays;
+  const coachMinutes = useCallback(
+    (day: string) => (coach && trainingDays ? coachMinutesOn(day, coach, trainingDays) : 0),
+    [coach, trainingDays]
+  );
+
   /** Icon und Sprungziel je Bereich · dasselbe wie in den Fokuskarten. */
   const areaAction = useCallback(
     (
@@ -545,6 +559,8 @@ export default function Study({
           icon: PuzzleIcon,
           label: t("st.taskPuzzles"),
           detail: `${deInt(data.today_puzzle_attempts)} / ${deInt(puzzleTarget)}`,
+          // Die Tagesdosis ist die Puzzlezahl der Coach-Verordnung.
+          meta: coach?.items.some((entry) => entry.area === "tactics") ? t("st.fromCoach") : undefined,
           minutes: null,
           done: data.today_puzzle_attempts >= puzzleTarget,
           auto: false,
@@ -579,8 +595,36 @@ export default function Study({
         );
       }
     }
+
+    // Was der Coach für heute vorsieht und der Kalender nicht schon abdeckt ·
+    // nach den täglichen Mengen. Taktik steht dort schon als Tagesdosis, mit
+    // derselben Puzzlezahl; Spielen ist eine Wochendosis und wird außerhalb
+    // von Kiebitz erledigt, es steht im Coach und in der Woche.
+    if (coach && coachMinutes(todayIso) > 0) {
+      const planned = new Set(items.map((item) => item.area));
+      const todayTs = Math.floor(Date.parse(`${todayIso}T00:00:00Z`) / 1000);
+      const measuredToday = (state?.program?.days ?? []).find((day) => day.day_ts === todayTs);
+      for (const entry of coach.items) {
+        if (entry.area === "tactics" || entry.area === "play" || planned.has(entry.area)) continue;
+        const action = areaAction(entry.area);
+        const spent = measuredToday?.[entry.area] ?? 0;
+        items.push({
+          id: `coach-${entry.id}`,
+          area: entry.area,
+          icon: action.icon,
+          label: t(AREA_KEY[entry.area]),
+          detail: t("st.dayActualPlanned", { a: deInt(spent), m: deInt(entry.minutes) }),
+          dose: t("st.coachMinutes", { m: deInt(entry.minutes) }),
+          meta: t("st.fromCoach"),
+          minutes: entry.minutes,
+          done: spent >= entry.minutes,
+          auto: spent >= entry.minutes,
+          action: { label: action.label, heroLabel: action.heroLabel, run: action.run },
+        });
+      }
+    }
     return items;
-  }, [state, data, todayIso, areaAction, dose, t, locale, go, openPuzzles, desktop, toggleUnit]);
+  }, [state, data, todayIso, areaAction, dose, t, locale, go, openPuzzles, desktop, toggleUnit, coach, coachMinutes]);
 
   const areas = useMemo(
     () => [
@@ -867,7 +911,9 @@ export default function Study({
           className={
             mobile
               ? "flex flex-col gap-2"
-              : "grid gap-3 min-[760px]:grid-cols-2 min-[1100px]:grid-cols-3"
+              : plan.prescriptions.length === 1
+                ? "grid gap-3"
+                : "grid gap-3 min-[760px]:grid-cols-2"
           }
         >
           {plan.prescriptions.map((prescription, index) => (
@@ -911,7 +957,7 @@ export default function Study({
       }
     >
       {plan.hygiene.length > 0 ? (
-        <ul className="grid gap-2 min-[900px]:grid-cols-2">
+        <ul className="grid gap-2 min-[900px]:grid-cols-2 min-[1100px]:grid-cols-1">
           {plan.hygiene.map((tip) => (
             <li
               key={tip.id}
@@ -933,6 +979,7 @@ export default function Study({
     <StudyPlanner
       desktop={desktop}
       suggestMinutes={suggestMinutes}
+      coachMinutes={coachMinutes}
       proposal={proposalBox}
       proposalAction={proposalAction}
     />
@@ -1075,6 +1122,7 @@ export default function Study({
           vorschlag={proposalBox}
           vorschlagAktion={proposalAction}
           suggestMinutes={suggestMinutes}
+          coachMinutes={coachMinutes}
           onInsights={() => go("insights")}
         />
       </Suspense>
@@ -1254,40 +1302,44 @@ export default function Study({
         </>
       ) : (
         <>
-          <div className="flex flex-col items-start gap-4 min-[1100px]:flex-row">
-            <Card
-              className="w-full min-w-0 flex-1"
-              title={todayHeading}
-              action={todayProgress}
-            >
-              <TodaySession
-                items={sessionItems}
-                emptyKey="st.sessionEmpty"
-                mobile={false}
-                tomorrow={tomorrowNote}
-              />
-            </Card>
-
-            {/* Die Woche als eine Figur · sie beantwortet „bin ich auf Kurs?",
-                ohne die Frage zu verdrängen, mit der man die Seite öffnet. */}
-            {week && (
-              <Card
-                className="w-full min-[1100px]:w-[372px] min-[1100px]:shrink-0"
-                title={
-                  <span className="flex items-center gap-2">
-                    <Gauge size={14} className="text-accent" /> {t("st.weekBudget")}
-                  </span>
-                }
-                action={weekChip}
-              >
-                <WeekBudgetBar budget={week} source={weekSource} />
+          {/* Zwei Spalten, die jede für sich fließen: links Heute und der
+              Coach, rechts die Woche und die Spielhygiene. Vorher standen Heute
+              und Woche in einer Zeile und der Coach darunter über die ganze
+              Breite · die hohe Wochenkarte ließ neben einer kurzen Tagesliste
+              eine große leere Fläche, und der Coach rückte unter sie. */}
+          <div className="flex flex-col gap-4 min-[1100px]:flex-row min-[1100px]:items-start">
+            <div className="flex w-full min-w-0 flex-1 flex-col gap-4 [&>*]:!mt-0">
+              <Card title={todayHeading} action={todayProgress}>
+                <TodaySession
+                  items={sessionItems}
+                  emptyKey="st.sessionEmpty"
+                  mobile={false}
+                  tomorrow={tomorrowNote}
+                />
               </Card>
-            )}
+              {coachCard}
+            </div>
+
+            <div className="flex w-full flex-col gap-4 [&>*]:!mt-0 min-[1100px]:w-[372px] min-[1100px]:shrink-0">
+              {/* Die Woche als eine Figur · sie beantwortet „bin ich auf Kurs?",
+                  ohne die Frage zu verdrängen, mit der man die Seite öffnet. */}
+              {week && (
+                <Card
+                  title={
+                    <span className="flex items-center gap-2">
+                      <Gauge size={14} className="text-accent" /> {t("st.weekBudget")}
+                    </span>
+                  }
+                  action={weekChip}
+                >
+                  <WeekBudgetBar budget={week} source={weekSource} />
+                </Card>
+              )}
+              {hygieneCard}
+            </div>
           </div>
 
-          {coachCard}
           {planner}
-          {hygieneCard}
         </>
       )}
 

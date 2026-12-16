@@ -267,7 +267,9 @@ html[data-webkitgtk="true"] * {
   --board-chrome: 268px;
   --board-gutter: 2rem;
   --board-bleed: 0px;
-  --board-edge: min(var(--board-max), max(260px, calc(100dvh - var(--board-chrome))));
+  /* `--main-h` ist die gemessene Höhe des Inhaltsbereichs (App.tsx) · ohne
+     Werbeleiste und Rahmen. Ungemessen gilt das Fenster. */
+  --board-edge: min(var(--board-max), max(260px, calc(var(--main-h, 100dvh) - var(--board-chrome))));
   /* Brett samt Bewertungsbalken · die Spaltenbreite der Analyse. */
   --board-col: calc(var(--board-edge) + var(--board-gutter));
 }
@@ -275,8 +277,19 @@ html[data-webkitgtk="true"] * {
 /* Ältere WebViews kennen dvh nicht · dort zählt die statische Viewport-Höhe. */
 @supports not (height: 100dvh) {
   :root {
-    --board-edge: min(var(--board-max), max(260px, calc(100vh - var(--board-chrome))));
+    --board-edge: min(var(--board-max), max(260px, calc(var(--main-h, 100vh) - var(--board-chrome))));
   }
+}
+
+/* Die Analyse am Rechner trägt über dem Brett noch die Laufleiste
+   (Partiewahl, Analysieren) · rund 70 px, die in `--board-chrome` fehlten.
+   Ohne sie standen die Zugtasten auf 1440×900 unter der Kante. Neu erklärt
+   statt nur `--board-chrome` überschrieben, aus demselben Grund wie beim
+   Fokus-Brett unten. */
+.board-mit-laufleiste {
+  --board-chrome: 338px;
+  --board-edge: min(var(--board-max), max(260px, calc(var(--main-h, 100dvh) - var(--board-chrome))));
+  --board-col: calc(var(--board-edge) + var(--board-gutter));
 }
 
 /* Breite Fenster haben den Platz · dort darf das Brett mitwachsen, statt in

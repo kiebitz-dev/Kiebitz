@@ -323,6 +323,26 @@ export default function App() {
     return keepScroll(main, takeScroll(depth) ?? 0);
   }, [page, depth]);
 
+  // Die Höhe, die einer Seite wirklich gehört · als `--main-h` für die
+  // Brettrechnung in index.css. Gegen das ganze Fenster gerechnet fehlte dem
+  // Brett die Werbeleiste unter dem Inhalt: Auf 1440×900 rutschten die
+  // Zugtasten der Analyse um genau diese 72 px unter die Kante. Die mobile
+  // Shell rechnet weiter gegen den Schirm · ihr `--board-chrome` enthält
+  // App-Bar und Navigation schon.
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    const root = document.documentElement;
+    if (isMobile || !main || typeof ResizeObserver === "undefined") return;
+    const measure = () => root.style.setProperty("--main-h", `${main.clientHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(main);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--main-h");
+    };
+  }, [isMobile]);
+
   // Kräftiges Schütteln öffnet auf dem Handy die Rückmeldung · vorgewählt als
   // Absturzbericht, weil man das Gerät selten aus Begeisterung schüttelt.
   // Der Ref hält die aktuelle Seite, damit die Geste nicht bei jedem

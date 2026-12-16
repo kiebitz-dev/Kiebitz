@@ -20,6 +20,7 @@ import {
   Trash2,
   AlertTriangle,
   X,
+  Tags,
 } from "lucide-react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { featuredGame, games as demoGames, profile, type Result, type Source } from "../data/demo";
@@ -39,8 +40,8 @@ import MobileSheet from "../components/MobileSheet";
 import TagEditor from "../components/TagEditor";
 import { de, deInt } from "../lib/format";
 import { useDiagramMode } from "../lib/diagramMode";
-import { naechsterZeitraum, zeitraumStart, type Zeitraum } from "../lib/blatt";
-import { plattformFarbe } from "../components/blatt/Satz";
+import { naechsterZeitraum, ZEITRAEUME, zeitraumStart, type Zeitraum } from "../lib/blatt";
+import { Farbfeld, plattformFarbe } from "../components/blatt/Satz";
 import { endLabel } from "../components/BoardEndView";
 import { isTermination } from "../lib/boardEnd";
 import { notationLine } from "../lib/notation";
@@ -145,9 +146,8 @@ export default function Games({
   // vor dem Namen und die Kennung hinter der Eröffnung sind dort Griffe.
   const [color, setColor] = useState<"" | "white" | "black">(initialFilter?.color ?? "");
   const [eco, setEco] = useState(initialFilter?.eco ?? "");
-  // Der Zeitraum ist ein Filter des Diagramm-Modus: Dort steht er als
-  // Formularfeld neben Quelle und Ergebnis · in der gewöhnlichen Fassung
-  // führen die Pillen dieselbe Einschränkung über das genaue Datum.
+  // Der Zeitraum steht in beiden Fassungen neben Quelle und Ergebnis: im
+  // Diagramm-Modus als Formularfeld, in der gewöhnlichen als dritte Chip-Reihe.
   const [zeitraum, setZeitraum] = useState<Zeitraum>("alle");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** Vorschau allein · siehe components/FocusBoard.tsx. */
@@ -309,14 +309,6 @@ export default function Games({
   };
   const exactFilters: ActiveFilter[] = [];
   if (dateKey) exactFilters.push({ key: "date", label: t("games.filterDate", { v: dateFilterLabel }), clear: () => setDateKey("") });
-  // Gesetzt wird er im Diagramm-Modus · sichtbar und abwerfbar bleibt er auch
-  // in der gewöhnlichen Fassung, sonst filterte dort etwas Unsichtbares mit.
-  if (zeitraum !== "alle")
-    exactFilters.push({
-      key: "period",
-      label: t("games.filterPeriod", { v: zeitraumLabel[zeitraum] }),
-      clear: () => setZeitraum("alle"),
-    });
   if (tc) exactFilters.push({ key: "tc", label: t("games.filterMode", { v: tcLabel(tc, locale) }), clear: () => setTc("") });
   if (opponent) exactFilters.push({ key: "opponent", label: t("games.filterOpponent", { v: opponent }), clear: () => setOpponent("") });
   if (opening) exactFilters.push({ key: "opening", label: t("games.filterOpening", { v: opening }), clear: () => setOpening("") });
@@ -335,6 +327,14 @@ export default function Games({
       clear: () => setSource("alle"),
     });
   if (result !== "alle") chipFilters.push({ key: "result", label: resultLabels[result], clear: () => setResult("alle") });
+  // Der Zeitraum ist eine Chip-Reihe wie Quelle und Ergebnis · am Rechner
+  // zeigt ihn die Reihe selbst, mobil die Pille.
+  if (zeitraum !== "alle")
+    chipFilters.push({
+      key: "period",
+      label: t("games.filterPeriod", { v: zeitraumLabel[zeitraum] }),
+      clear: () => setZeitraum("alle"),
+    });
   const activeFilters = mobile ? [...chipFilters, ...exactFilters] : exactFilters;
 
   /**
@@ -360,12 +360,12 @@ export default function Games({
     setOpening("");
     setColor("");
     setEco("");
-    setZeitraum("alle");
   };
   const clearAllFilters = () => {
     clearExactFilters();
     setSource("alle");
     setResult("alle");
+    setZeitraum("alle");
   };
 
   /** Eine Pille je gesetztem Filter · das X entfernt genau diesen. */
@@ -416,6 +416,18 @@ export default function Games({
   ).map(([val, label]) => (
     <Chip key={val} active={result === val} onClick={() => setResult(val)}>
       {label}
+    </Chip>
+  ));
+  // Dieselben Zeiträume wie das Feld im Diagramm-Modus · siehe lib/blatt.ts.
+  const periodChipLabels: Record<Zeitraum, string> = {
+    alle: t("games.allPeriods"),
+    heute: t("games.periodToday"),
+    monat: t("games.periodMonth"),
+    jahr: t("games.periodYear"),
+  };
+  const periodChips = ZEITRAEUME.map((z) => (
+    <Chip key={z} active={zeitraum === z} onClick={() => setZeitraum(z)}>
+      {periodChipLabels[z]}
     </Chip>
   ));
 
@@ -1467,6 +1479,8 @@ export default function Games({
           {sourceChips}
           <span className="mx-1 h-4 w-px bg-line2" />
           {resultChips}
+          <span className="mx-1 h-4 w-px bg-line2" />
+          {periodChips}
         </div>
       )}
 
@@ -1514,17 +1528,28 @@ export default function Games({
           </div>
           ) : (
           <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-[13px]">
+          {/* Jede Partie eine Zeile · lange Eröffnungsnamen werden gekürzt
+              (voller Name im Tooltip), statt die Zeile auf mehrere Zeilen
+              aufzublähen. Die Eröffnungsspalte nimmt den Rest der Breite. */}
+          <table className="w-full min-w-[720px] whitespace-nowrap text-[13px]">
             <thead>
               <tr className="border-b border-line text-left text-[11.5px] uppercase tracking-wide text-ink3">
                 <th className="py-2.5 pl-4 pr-2 font-medium">{t("games.colDate")}</th>
-                <th className="px-2 font-medium">{t("games.colSource")}</th>
-                <th className="px-2 font-medium">{t("games.colMode")}</th>
+                <th className="px-2 font-medium">
+                  {t("games.colSource")} · {t("games.colMode")}
+                </th>
+                <th className="px-2 font-medium">{t("ins.color")}</th>
                 <th className="px-2 font-medium">{t("games.colOpponent")}</th>
-                <th className="px-2 font-medium">{t("games.colOpening")}</th>
+                <th className="w-full px-2 font-medium">{t("games.colOpening")}</th>
                 <th className="px-2 font-medium">{t("games.colResult")}</th>
                 <th className="px-2 text-right font-medium">{t("games.colAccuracy")}</th>
-                <th className="w-[112px] py-2.5 pl-2 pr-4 text-right font-medium">{t("games.colTags")}</th>
+                {/* Stichwörter und Notiz nur als Zeichen · der volle Satz steht
+                    in der Vorschau daneben. Als Text gekürzt („Italienis…")
+                    sagten sie nichts und nahmen der Eröffnung die Breite. */}
+                <th className="py-2.5 pl-2 pr-4 text-right font-medium">
+                  <span className="sr-only">{t("games.colTags")}</span>
+                  <Tags size={13} aria-hidden="true" className="ml-auto" />
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -1541,7 +1566,7 @@ export default function Games({
                     selected?.id === g.id ? "bg-panel2" : "hover:bg-panel2/60"
                   }`}
                 >
-                  <td className="py-2.5 pl-4 pr-2">
+                  <td className="py-2 pl-4 pr-2">
                     <button
                       onClick={(e) => filterTo(e, () => setDateKey(g.dateKey ?? g.date))}
                       className="text-ink3 transition-colors hover:text-accent"
@@ -1555,33 +1580,52 @@ export default function Games({
                       className="transition-opacity hover:opacity-80"
                     >
                       <SourceBadge source={g.source} />
-                    </button>
-                  </td>
-                  <td className="px-2">
+                    </button>{" "}
+                    {/* Modus in derselben Spalte · eine eigene kostete die
+                        Eröffnung genau die Breite, die ihr Name braucht. */}
                     <button
                       onClick={(e) => filterTo(e, () => setTc(g.timeClass ?? g.tc))}
-                      className="text-ink3 transition-colors hover:text-accent"
+                      className="ml-1 text-ink3 transition-colors hover:text-accent"
                     >
                       {g.tc}
                     </button>
                   </td>
                   <td className="px-2">
+                    {/* Die eigene Farbe als Feld mit fester Füllung · dasselbe
+                        Kästchen wie im Diagramm-Modus, und wie dort ein Griff,
+                        der die Liste auf diese Farbe einschränkt. */}
                     <button
-                      onClick={(e) => filterTo(e, () => setOpponent(g.opponent))}
-                      className="text-ink transition-colors hover:text-accent"
+                      onClick={(e) => filterTo(e, () => setColor(g.color))}
+                      title={t(g.color === "white" ? "common.white" : "common.black")}
+                      aria-label={t("games.filterColor", { v: t(g.color === "white" ? "common.white" : "common.black") })}
+                      className="flex items-center p-1 transition-opacity hover:opacity-80"
                     >
-                      {g.opponent}
-                    </button>{" "}
-                    <span className="text-ink3">({g.oppElo})</span>
+                      <Farbfeld farbe={g.color} kante={11} />
+                    </button>
                   </td>
                   <td className="px-2">
-                    <button
-                      onClick={(e) => filterTo(e, () => setOpening(g.opening))}
-                      className="text-left text-ink2 transition-colors hover:text-accent"
-                    >
-                      {g.opening}
-                    </button>{" "}
-                    {g.eco && <span className="text-ink3">· {g.eco}</span>}
+                    <span className="flex min-w-0 items-baseline gap-1">
+                      <button
+                        onClick={(e) => filterTo(e, () => setOpponent(g.opponent))}
+                        title={g.opponent}
+                        className="max-w-[140px] truncate text-ink transition-colors hover:text-accent"
+                      >
+                        {g.opponent}
+                      </button>
+                      <span className="text-ink3">({g.oppElo})</span>
+                    </span>
+                  </td>
+                  <td className="max-w-0 px-2">
+                    <span className="flex min-w-0 items-baseline gap-1">
+                      <button
+                        onClick={(e) => filterTo(e, () => setOpening(g.opening))}
+                        title={g.opening}
+                        className="min-w-0 truncate text-left text-ink2 transition-colors hover:text-accent"
+                      >
+                        {g.opening}
+                      </button>
+                      {g.eco && <span className="shrink-0 text-ink3">· {g.eco}</span>}
+                    </span>
                   </td>
                   <td className="px-2">
                     <button
@@ -1594,11 +1638,16 @@ export default function Games({
                   <td className="px-2 text-right text-ink2">
                     {g.accuracy != null ? `${de(g.accuracy)} %` : "—"}
                   </td>
-                  <td className="py-2.5 pl-2 pr-4 text-right">
-                    <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                      {g.tags[0] && <span className="inline-block max-w-[68px] truncate align-middle"><Tag>{g.tags[0]}</Tag></span>}
-                      {g.tags.length > 1 && <span className="text-[11px] text-ink3">+{g.tags.length - 1}</span>}
-                      {g.note && <StickyNote size={14} className="ml-1 inline text-gold" />}
+                  <td className="py-2 pl-2 pr-4 text-right">
+                    <div className="flex items-center justify-end gap-1.5 whitespace-nowrap text-[11.5px] text-ink3">
+                      {g.tags.length > 0 && (
+                        <span className="inline-flex items-center gap-0.5" title={g.tags.join(", ")}>
+                          <Tags size={12} aria-hidden="true" />
+                          <span className="sr-only">{g.tags.join(", ")}</span>
+                          <span aria-hidden="true">{g.tags.length}</span>
+                        </span>
+                      )}
+                      {g.note && <StickyNote size={13} className="text-gold" />}
                     </div>
                   </td>
                 </tr>
@@ -1784,6 +1833,12 @@ export default function Games({
               {t("games.colResult")}
             </div>
             <div className="mt-2 flex flex-wrap gap-2">{resultChips}</div>
+          </div>
+          <div className="border-t border-line px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-ink3">
+              {t("blatt.period")}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">{periodChips}</div>
           </div>
           {exactFilters.length > 0 && (
             <div className="border-t border-line px-4 py-3">

@@ -101,6 +101,11 @@ export interface PlanZeile {
   planned: number;
   /** Gemessene Minuten des Tages. */
   measured: number;
+  /**
+   * Das Tagesziel des Coachs, wenn für den Tag nichts von Hand geplant ist ·
+   * sonst 0. Ohne das stand ein ungeplanter Tag bei „3 von 0 Min.".
+   */
+  coach: number;
   /** Fällige Wiederholungen plus offene Einheiten. */
   due: number;
 }
@@ -108,10 +113,13 @@ export interface PlanZeile {
 export function useStudyPlanner({
   desktop,
   suggestMinutes,
+  coachMinutes,
 }: {
   desktop: boolean;
   /** Vorgeschlagene Länge einer von Hand geplanten Einheit, aus dem Budget. */
   suggestMinutes?: (areas: Area[]) => number;
+  /** Tagesziel des Coachs je Kalendertag (`coachMinutesOn` in lib/plan.ts). */
+  coachMinutes?: (day: string) => number;
 }) {
   const [windowStart, setWindowStart] = useState(() => dayStart(new Date()));
   const [calendar, setCalendar] = useState<StudyCalendar>({ templates: [], events: [], days: [] });
@@ -340,18 +348,20 @@ export function useStudyPlanner({
         const day = isoDay(date);
         const events = visibleCalendar.events.filter((event) => event.day === day);
         const metrics = (visibleCalendar.days ?? []).find((entry) => entry.day === day);
+        const planned = events.reduce((sum, event) => sum + eventMinutes(event), 0);
         return {
           date,
           day,
           events,
-          planned: events.reduce((sum, event) => sum + eventMinutes(event), 0),
+          planned,
           measured: metrics?.actual_minutes ?? 0,
+          coach: planned > 0 ? 0 : (coachMinutes?.(day) ?? 0),
           due:
             (metrics?.due_reviews ?? 0) +
             events.filter((event) => !event.completed && !event.auto_done).length,
         };
       }),
-    [days, visibleCalendar]
+    [days, visibleCalendar, coachMinutes]
   );
   const scale = Math.max(30, ...rows.map((row) => Math.max(row.planned, row.measured)));
   // Der gewählte Tag muss immer einer der sieben sein: beim Blättern in eine
@@ -433,4 +443,24 @@ export function useStudyPlanner({
     planTemplate,
     saveTemplate,
   };
+}
+
+/**
+ * Die Minutenzeile eines Tages · Schlüssel und Werte für beide Sätze.
+ *
+ * Ohne eigene Einheiten ist das Ziel die Empfehlung des Coachs und als solche
+ * beschriftet; ohne beides steht nur die gemessene Zeit — nie „von 0 Min.".
+ */
+export function dayMinutesLabel(
+  row: Pick<PlanZeile, "planned" | "measured" | "coach">,
+  future: boolean
+): { key: "st.dayPlanned" | "st.dayNothing" | "st.dayCoach" | "st.dayActualPlanned" | "st.dayActualCoach" | "st.dayActual"; a: number; m: number } {
+  const { planned, measured, coach } = row;
+  if (future) {
+    if (planned > 0) return { key: "st.dayPlanned", a: 0, m: planned };
+    return coach > 0 ? { key: "st.dayCoach", a: 0, m: coach } : { key: "st.dayNothing", a: 0, m: 0 };
+  }
+  if (planned > 0) return { key: "st.dayActualPlanned", a: measured, m: planned };
+  if (coach > 0) return { key: "st.dayActualCoach", a: measured, m: coach };
+  return { key: "st.dayActual", a: measured, m: 0 };
 }

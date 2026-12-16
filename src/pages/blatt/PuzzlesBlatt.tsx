@@ -17,7 +17,7 @@
  * Kästen der gewöhnlichen Fassung.
  */
 import type { ReactNode } from "react";
-import { Sparkles } from "lucide-react";
+import { Check, Lightbulb, Sparkles } from "lucide-react";
 import FocusBoard from "../../components/FocusBoard";
 import {
   Aufdeckfeld,
@@ -38,6 +38,7 @@ import {
 import { useI18n } from "../../lib/i18n";
 import { dateLocale, deInt } from "../../lib/format";
 import { themeLabel, type AttemptRow } from "../../lib/puzzles";
+import { motifRateColor } from "../../lib/puzzleView";
 
 /** Der Ratingverlauf als Haarlinie · so viele Messpunkte wie vorliegen. */
 function Verlauf({ werte, breite = 240, hoehe = 34 }: { werte: number[]; breite?: number; hoehe?: number }) {
@@ -56,17 +57,24 @@ function Verlauf({ werte, breite = 240, hoehe = 34 }: { werte: number[]; breite?
 }
 
 /** Woran die Meldung unter dem Brett ihre Farbe nimmt · wie im Trainer. */
-export type Tonart = "offen" | "richtig" | "falsch";
+export type Tonart = "offen" | "richtig" | "hilfe" | "falsch";
 
+/**
+ * „hilfe" ist gelöst, aber nicht aus eigener Kraft (Tipp, Lösung oder ein
+ * Fehlversuch davor) · Gold wie in der gewöhnlichen Fassung, nicht das Grün
+ * eines sauberen Treffers.
+ */
 const TON: Record<Tonart, string> = {
   offen: "var(--color-line2)",
   richtig: "var(--color-accent)",
+  hilfe: "var(--color-gold)",
   falsch: "var(--color-loss)",
 };
 
 const TONFARBE: Record<Tonart, string> = {
   offen: "var(--color-ink2)",
   richtig: "var(--color-accent)",
+  hilfe: "var(--color-gold)",
   falsch: "var(--color-loss)",
 };
 
@@ -214,8 +222,12 @@ export default function PuzzlesBlatt({
       <div
         className="buch mt-2 flex min-h-[46px] items-center border-s-2 ps-3 text-[14px] italic leading-[1.4]"
         style={{ borderColor: TON[ton], color: TONFARBE[ton] }}
+        data-ton={ton}
       >
-        {aufforderung}
+        {/* Ein Zeichen vor dem Urteil · Haken nur für den sauberen Treffer. */}
+        {ton === "richtig" && <Check size={15} aria-hidden className="me-2 shrink-0" />}
+        {ton === "hilfe" && <Lightbulb size={15} aria-hidden className="me-2 shrink-0" />}
+        <span className="min-w-0">{aufforderung}</span>
       </div>
       <div className="mt-3">
         <Schalterreihe eintraege={schalter} />
@@ -310,7 +322,7 @@ export default function PuzzlesBlatt({
           >
             <span className="w-24 flex-none truncate text-ink2">{motiv.name}</span>
             <span className="min-w-0 flex-1">
-              <Balken anteil={motiv.quote} />
+              <Balken anteil={motiv.quote} farbe={motifRateColor(motiv.quote)} />
             </span>
             <span className="blatt-zahl w-[34px] flex-none text-end text-ink">
               {deInt(Math.round(motiv.quote))} %
@@ -323,7 +335,7 @@ export default function PuzzlesBlatt({
 
   const ratingBlock = (
     <div>
-      <Rubrik>{t("pz.rating")}</Rubrik>
+      <Rubrik>{t("pz.yourRatingTitle")}</Rubrik>
       <div className="mt-2.5 flex items-end gap-4">
         <span className="blatt-zahl text-[26px] font-medium leading-none text-ink">
           {deInt(rating)}

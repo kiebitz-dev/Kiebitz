@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import Endgame from "./Endgame";
 import { ShellProvider } from "../components/MobileShell";
 
-const engineMove = vi.hoisted(() => vi.fn(() => new Promise<string>(() => {})));
+/** Die Engine-Antwort samt Bewertung · bleibt ohne eigene Vorgabe ewig aus. */
+type Reply = { bestmove: string; eval_cp: number | null; mate_in: number | null };
+const engineMove = vi.hoisted(() => vi.fn((_fen: string) => new Promise<Reply>(() => {})));
 
 const mocks = vi.hoisted(() => ({
   /** Die Zufallsaufgabe, die die Seite bekommt · Tests dürfen sie tauschen. */
@@ -18,10 +20,19 @@ const mocks = vi.hoisted(() => ({
   },
   /** Der Zug, den ein Klick auf das Brett-Double auslöst. */
   drop: { from: "a1", to: "a2" },
+  /** "web" heißt: keine Engine, man zieht beide Seiten selbst. */
+  mode: "desktop" as "desktop" | "web",
+  /** Diagramm-Modus statt der gewöhnlichen Fassung. */
+  diagram: false,
+}));
+
+vi.mock("../lib/diagramMode", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/diagramMode")>()),
+  useDiagramMode: () => mocks.diagram,
 }));
 
 vi.mock("../lib/backend", () => ({
-  useBackendInfo: () => ({ mode: "desktop", info: { platform: "windows" } }),
+  useBackendInfo: () => ({ mode: mocks.mode, info: { platform: "windows" } }),
 }));
 
 vi.mock("../lib/i18n", () => ({
@@ -33,8 +44,10 @@ vi.mock("../lib/i18n", () => ({
   useT: () => (key: string) => key,
 }));
 
-vi.mock("../lib/endgame", () => ({
-  endgameMove: engineMove,
+vi.mock("../lib/endgame", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/endgame")>()),
+  endgameReply: engineMove,
+  endgameMove: vi.fn(() => new Promise<string>(() => {})),
   endgameRecord: vi.fn(() => Promise.resolve()),
   endgameStats: vi.fn(() => new Promise(() => {})),
 }));
@@ -72,7 +85,10 @@ afterEach(() => {
   cleanup();
   // Die angefangene Übung übersteht den Seitenwechsel · nicht den Test.
   localStorage.removeItem("kiebitz.endgame.current");
-  engineMove.mockClear();
+  engineMove.mockReset();
+  engineMove.mockImplementation(() => new Promise<Reply>(() => {}));
+  mocks.mode = "desktop";
+  mocks.diagram = false;
   mocks.drill = {
     id: "rnd-kr-k",
     category: "random",
@@ -273,6 +289,130 @@ describe("Endgame trainer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "eg.randomStart" }));
     expect(screen.queryByText("Hint")).toBeNull();
+  });
+
+  /** Die Engine antwortet einmal mit Zug und Bewertung (aus ihrer Sicht). */
+  function replyOnce(bestmove: string, evalCp: number) {
+    engineMove.mockImplementationOnce(() => Promise.resolve({ bestmove, eval_cp: evalCp, mate_in: null }));
+  }
+
+  function saved() {
+    return JSON.parse(localStorage.getItem("kiebitz.endgame.current")!);
+  }
+
+  it("lists the moves and takes back the own move together with the engine reply", async () => {
+    replyOnce("e8d7", -2000);
+    render(<Endgame />);
+    fireEvent.click(screen.getByRole("button", { name: "eg.randomStart" }));
+    fireEvent.click(screen.getByTestId("endgame-board"));
+
+    await waitFor(() => expect(screen.getByTestId("endgame-moves").textContent).toBe("eg.moves1.Ra2Kd7"));
+    expect(saved().moves).toEqual(["Ra2", "Kd7"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "eg.takeback" }));
+
+    expect(screen.getByTestId("endgame-board").getAttribute("data-fen")).toBe(
+      "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+    );
+    expect(screen.queryByTestId("endgame-moves")).toBeNull();
+    expect(screen.queryByTestId("endgame-hold")).toBeNull();
+    // Der Merker folgt der Rücknahme · sonst käme der Zug beim nächsten Besuch zurück.
+    expect(saved().moves).toEqual([]);
+    expect(saved().outcomes).toEqual([]);
+    expect(screen.getByRole("button", { name: "eg.takeback" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("drops a pending engine reply when the move is taken back with the arrow key", async () => {
+    let answer: (reply: Reply) => void = () => {};
+    engineMove.mockImplementationOnce(() => new Promise<Reply>((resolve) => (answer = resolve)));
+    render(<Endgame />);
+    fireEvent.click(screen.getByRole("button", { name: "eg.randomStart" }));
+    fireEvent.click(screen.getByTestId("endgame-board"));
+    expect(screen.getByTestId("endgame-status").textContent).toBe("eg.thinking");
+
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await act(async () => answer({ bestmove: "e8d7", eval_cp: -2000, mate_in: null }));
+
+    expect(screen.getByTestId("endgame-board").getAttribute("data-fen")).toBe(
+      "4k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+    );
+    expect(screen.getByTestId("endgame-status").textContent).toBe("eg.yourTurn");
+    expect(saved().moves).toEqual([]);
+  });
+
+  it("tells whether the win is still on the board and which move threw it away", async () => {
+    replyOnce("e8d7", -2000);
+    render(<Endgame />);
+    fireEvent.click(screen.getByRole("button", { name: "eg.randomStart" }));
+    fireEvent.click(screen.getByTestId("endgame-board"));
+    await waitFor(() => expect(screen.getByTestId("endgame-hold").textContent).toBe("eg.holdWin"));
+
+    // 2.Ra3 · die Engine sieht nur noch Remis.
+    replyOnce("d7e7", 0);
+    mocks.drop = { from: "a2", to: "a3" };
+    fireEvent.click(screen.getByTestId("endgame-board"));
+    await waitFor(() =>
+      expect(screen.getByTestId("endgame-hold").textContent).toBe("eg.holdWinToDraw · eg.holdSince")
+    );
+    const marked = screen.getAllByText("2.Ra3").find((el) => el.className.includes("text-loss"));
+    expect(marked).toBeTruthy();
+    expect(saved().outcomes).toEqual([
+      { ply: 0, outcome: "win" },
+      { ply: 2, outcome: "draw" },
+    ]);
+
+    // Zurückgenommen steht wieder der Gewinn da · ohne den verspielten Zug.
+    fireEvent.click(screen.getByRole("button", { name: "eg.takeback" }));
+    expect(screen.getByTestId("endgame-hold").textContent).toBe("eg.holdWin");
+    expect(saved().outcomes).toEqual([{ ply: 0, outcome: "win" }]);
+  });
+
+  it("restores moves and verdicts of the started drill", () => {
+    localStorage.setItem(
+      "kiebitz.endgame.current",
+      JSON.stringify({
+        drill: mocks.drill,
+        moves: ["Ra2", "Kd7", "Ra3", "Ke7"],
+        status: "playing",
+        endMsg: null,
+        outcomes: [
+          { ply: 0, outcome: "win" },
+          { ply: 2, outcome: "draw" },
+        ],
+      })
+    );
+    render(<Endgame />);
+
+    expect(screen.getByTestId("endgame-moves").textContent).toContain("2.Ra3");
+    expect(screen.getByTestId("endgame-hold").textContent).toBe("eg.holdWinToDraw · eg.holdSince");
+  });
+
+  it("hides the verdict without an engine and takes back single moves there", () => {
+    mocks.mode = "web";
+    render(<Endgame />);
+    fireEvent.click(screen.getByRole("button", { name: "eg.randomStart" }));
+    fireEvent.click(screen.getByTestId("endgame-board"));
+
+    expect(screen.queryByTestId("endgame-hold")).toBeNull();
+    expect(engineMove).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "eg.takeback" }));
+    expect(screen.queryByTestId("endgame-moves")).toBeNull();
+  });
+
+  it("shows moves, verdict and takeback in the diagram mode too", async () => {
+    mocks.diagram = true;
+    replyOnce("e8d7", -2000);
+    render(<Endgame />);
+    fireEvent.click(await screen.findByRole("button", { name: "eg.randomStart" }));
+    fireEvent.click(screen.getByTestId("endgame-board"));
+
+    await waitFor(() => expect(screen.getByTestId("endgame-hold").textContent).toBe("eg.holdWin"));
+    expect(screen.getByTestId("endgame-moves").textContent).toBe("eg.moves1.Ra2Kd7");
+
+    fireEvent.click(screen.getByRole("button", { name: "eg.takeback" }));
+    expect(screen.queryByTestId("endgame-moves")).toBeNull();
+    expect(saved().moves).toEqual([]);
   });
 
   it("keeps both handles side by side on the desktop", () => {
