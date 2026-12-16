@@ -128,12 +128,25 @@ export function buildAllocation(
   }));
   const total = weights.reduce((sum, entry) => sum + entry.weight, 0) || 1;
 
-  return weights.map(({ area, weight }) => {
+  // Minuten nach größtem Rest verteilen · einzeln gerundet ergaben 180
+  // Minuten Budget in der Summe 181, und beide Zahlen standen untereinander.
+  const exact = weights.map(({ weight }) => (weight / total) * weeklyMinutes);
+  const minutes = exact.map(Math.floor);
+  const remaining = Math.round(weeklyMinutes) - minutes.reduce((sum, m) => sum + m, 0);
+  exact
+    .map((value, index) => ({ index, rest: value - Math.floor(value) }))
+    .sort((a, b) => b.rest - a.rest || a.index - b.index)
+    .slice(0, Math.max(0, remaining))
+    .forEach(({ index }) => {
+      minutes[index] += 1;
+    });
+
+  return weights.map(({ area, weight }, index) => {
     const share = (weight / total) * 100;
     return {
       area,
       target: Math.round(share),
-      minutes: Math.round((share / 100) * weeklyMinutes),
+      minutes: minutes[index],
       evidence: Math.round(evidence[area] * 100) / 100,
     };
   });
@@ -639,6 +652,11 @@ export interface PlanInput {
   weeklyMinutes: number;
   /** Bitmaske als Liste, Index 0 = Montag; alles false = keine Vorgabe. */
   trainingDays: boolean[];
+  /**
+   * Das eingestellte Puzzle-Tagesziel. Ist es gesetzt, ist es auch die Dosis:
+   * Übersicht, Puzzle-Seite und Training zeigen sonst drei verschiedene Ziele.
+   */
+  puzzleGoal?: number;
 }
 
 export interface TrainingPlan {
@@ -649,6 +667,8 @@ export interface TrainingPlan {
   weeklyMinutes: number;
   /** Kam das Budget aus den Einstellungen oder aus der Beobachtung? */
   budgetFromSettings: boolean;
+  /** Weder Vorgabe noch genug Messung · das Budget ist der Startwert. */
+  budgetIsDefault: boolean;
   rating: number | null;
   trainingDayCount: number;
 }
@@ -671,11 +691,15 @@ export function buildPlan(input: PlanInput): TrainingPlan {
     : 7;
   const rating = referenceRating(deep);
   const allocation = buildAllocation(findings, weeklyMinutes, rating);
-  const dose = puzzleDose(
+  const measured = puzzleDose(
     puzzles,
     allocation.find((need) => need.area === "tactics")?.minutes ?? 0,
     dayCount
   );
+  const dose =
+    measured && input.puzzleGoal && input.puzzleGoal > 0
+      ? { ...measured, perDay: input.puzzleGoal }
+      : measured;
 
   return {
     allocation,
@@ -684,6 +708,7 @@ export function buildPlan(input: PlanInput): TrainingPlan {
     dose,
     weeklyMinutes,
     budgetFromSettings,
+    budgetIsDefault: !budgetFromSettings && observed <= 30,
     rating,
     trainingDayCount: dayCount,
   };

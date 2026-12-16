@@ -16,6 +16,7 @@ import { dashboardData, getGame, type DashboardData, type GameRecord } from "../
 import { gameAnalysis, type MoveEvalRow } from "../lib/analysis";
 import { begruendeZug, erklaereFazit, erklaereZug } from "../lib/erklaerung";
 import { useDiagramMode } from "../lib/diagramMode";
+import { onDataChange } from "../lib/changes";
 import { getSettings } from "../lib/settings";
 import { repStats, type RepStats } from "../lib/repertoire";
 import { puzzleStats as fetchPuzzleStats, type PuzzleStats } from "../lib/puzzles";
@@ -190,7 +191,8 @@ export default function Dashboard({
   const [nachrueck, setNachrueck] = useState<Nachrueck | null>(null);
 
   useEffect(() => {
-    if (backend.mode === "desktop") {
+    if (backend.mode !== "desktop") return;
+    const load = () => {
       dashboardData(dashboardWindow()).then(setData).catch(() => setData(null));
       repStats().then(setRep).catch(() => {});
       fetchPuzzleStats().then(setPz).catch(() => {});
@@ -200,7 +202,12 @@ export default function Dashboard({
           setGoal(s.puzzle_goal);
         })
         .catch(() => {});
-    }
+    };
+    load();
+    // Die Übersicht bleibt beim Tabwechsel stehen · ohne Abo zeigte sie nach
+    // einem gelösten Puzzle noch „0 / 15“, während die Puzzle-Seite „1 / 15“
+    // las, und nach einer Analyse noch die alte Warteschlange.
+    return onDataChange(load);
   }, [backend.mode]);
 
   const live = data !== null && data.total > 0;

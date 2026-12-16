@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { buildRatingHistory } from "./ratingHistory";
+import { buildRatingHistory, withoutProvisionalStart } from "./ratingHistory";
 import type { GameRecord } from "./db";
 
 function g(partial: Partial<GameRecord>): GameRecord {
@@ -113,5 +113,32 @@ describe("buildRatingHistory", () => {
       "2025",
       "2026",
     ]);
+  });
+});
+
+describe("withoutProvisionalStart", () => {
+  it("drops the provisional 1500 start of a fresh Lichess series", () => {
+    const games = [1500, 1320, 1180, 1090, 1050, 1020, 1000, 990, 1010, 1000, 1035, 1040].map(
+      (my_elo, index) => g({ id: index + 1, source: "lichess", played_ts: index, my_elo })
+    );
+    const kept = withoutProvisionalStart(games);
+    expect(kept.map((game) => game.my_elo)).toEqual([1035, 1040]);
+    expect(Math.max(...kept.map((game) => game.my_elo))).toBe(1040);
+  });
+
+  it("leaves series alone that did not start at the Lichess default", () => {
+    const lichess = [1610, 1620].map((my_elo, index) =>
+      g({ id: index + 1, source: "lichess", played_ts: index, my_elo })
+    );
+    expect(withoutProvisionalStart(lichess)).toEqual(lichess);
+    const chessCom = [1500, 1400].map((my_elo, index) => g({ id: index + 1, played_ts: index, my_elo }));
+    expect(withoutProvisionalStart(chessCom)).toEqual(chessCom);
+  });
+
+  it("keeps the last game of a short provisional series", () => {
+    const games = [1500, 1300].map((my_elo, index) =>
+      g({ id: index + 1, source: "lichess", played_ts: index, my_elo })
+    );
+    expect(withoutProvisionalStart(games).map((game) => game.my_elo)).toEqual([1300]);
   });
 });

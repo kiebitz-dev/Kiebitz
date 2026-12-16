@@ -1058,6 +1058,7 @@ function TrainerView({
             griffe: nebengriffe(true),
           }}
           heute={stats.today_attempts}
+          geloestHeute={stats.today_solved}
           ziel={goal}
           motive={themeStats.map((th) => ({
             name: themeLabel(th.theme, locale),

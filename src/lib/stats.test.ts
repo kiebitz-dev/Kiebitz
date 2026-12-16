@@ -103,6 +103,35 @@ describe("buildDashboard", () => {
     expect(rapid!.spark).toEqual([1500, 1520]);
   });
 
+  it("draws the spark over the same 30 days as the delta", () => {
+    // Ein ruhender Modus: alle Partien älter als 30 Tage. Vorher stand „+0“
+    // neben einer fallenden Kurve aus den letzten zwölf Partien.
+    const idle = buildDashboard(
+      [
+        g({ played_ts: NOW - 60 * 86400, my_elo: 1600 }),
+        g({ played_ts: NOW - 50 * 86400, my_elo: 1500 }),
+      ],
+      { locale: "en", ccUser: "u", liUser: "u" }
+    );
+    const card = idle.cards.find((c) => c.id === "chess.com-rapid")!;
+    expect(card.delta).toBe(0);
+    expect(card.spark).toEqual([1500, 1500]);
+
+    // Mit Partien im Fenster beginnt die Kurve beim Bezugswert.
+    const active = buildDashboard(
+      [
+        g({ played_ts: NOW - 60 * 86400, my_elo: 1600 }),
+        g({ played_ts: NOW - 50 * 86400, my_elo: 1500 }),
+        g({ played_ts: NOW - 5 * 86400, my_elo: 1480 }),
+        g({ played_ts: NOW - 60, my_elo: 1530 }),
+      ],
+      { locale: "en", ccUser: "u", liUser: "u" }
+    );
+    const live = active.cards.find((c) => c.id === "chess.com-rapid")!;
+    expect(live.delta).toBe(30);
+    expect(live.spark).toEqual([1500, 1480, 1530]);
+  });
+
   it("ignores games without a rating and counts unanalyzed games", () => {
     const d = buildDashboard(
       [g({ my_elo: 0 }), g({ analyzed: false }), g({ analyzed: false })],

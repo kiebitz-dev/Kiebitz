@@ -125,6 +125,8 @@ export interface PuzzlesBlattProps {
   };
   /** Versuche heute, Ziel, und die Nummer der laufenden Aufgabe. */
   heute: number;
+  /** Davon heute gelöst · „bearbeitet" und „gelöst" sind zwei Zahlen. */
+  geloestHeute: number;
   ziel: number;
   motive: MotivZeile[];
   rating: number;
@@ -171,6 +173,7 @@ export default function PuzzlesBlatt({
   verlaufNote,
   fokus,
   heute,
+  geloestHeute,
   ziel,
   motive,
   rating,
@@ -287,7 +290,11 @@ export default function PuzzlesBlatt({
         })}
       </div>
       <div className="mt-2 text-[11px] text-ink3">
-        {t("blatt.sheetNote", { done: deInt(heute), left: deInt(Math.max(0, ziel - heute)) })}
+        {t("blatt.sheetNote", {
+          done: deInt(heute),
+          solved: deInt(geloestHeute),
+          left: deInt(Math.max(0, ziel - heute)),
+        })}
       </div>
     </div>
   );

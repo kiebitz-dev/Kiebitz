@@ -47,11 +47,33 @@ export interface RatingHistory {
  * einem Jahr steht ein Stützpunkt je Woche statt je Tag · die Linie bleibt
  * gleich lesbar, und ein Verlauf über fünf Jahre zeichnet keine 1.800 Punkte.
  */
+/** Lichess setzt jedes neue Konto je Modus auf diese vorläufige Wertung. */
+const LICHESS_START = 1500;
+/** So lange schwankt die vorläufige Wertung um Hunderte Punkte je Partie. */
+const PROVISIONAL_GAMES = 10;
+
+/**
+ * Die vorläufige Anfangsphase einer Lichess-Reihe weglassen.
+ *
+ * Gespeichert ist die Wertung *vor* der Partie, die erste eines neuen Kontos
+ * steht also auf 1500 · ob das zum Können passt oder nicht. Als Höchstwert
+ * gelesen ergab das „−465" und „−529", und die Kurven wurden zwischen der
+ * Startmarke und dem echten Stand gestaucht. Eine Reihe, die anders beginnt,
+ * hat ihren Anfang vor dem Import und bleibt unverändert; die letzte Partie
+ * bleibt in jedem Fall, damit die Reihe nicht verschwindet.
+ */
+export function withoutProvisionalStart(games: GameSummary[]): GameSummary[] {
+  if (games.length === 0 || games[0].source !== "lichess" || games[0].my_elo !== LICHESS_START) {
+    return games;
+  }
+  return games.slice(Math.min(PROVISIONAL_GAMES, games.length - 1));
+}
+
 export function buildRatingHistory(
   records: GameSummary[],
   opts: { locale: Locale; range: RatingRange }
 ): RatingHistory {
-  const asc = records
+  const sorted = records
     .filter(
       (game) =>
         !game.analysis_excluded
@@ -62,12 +84,14 @@ export function buildRatingHistory(
   const cutoff30d = Math.floor(Date.now() / 1000) - 30 * 86400;
 
   const buckets = new Map<string, GameSummary[]>();
-  for (const game of asc) {
+  for (const game of sorted) {
     const id = seriesId(game.source, game.time_class, variantOf(game));
     const list = buckets.get(id) ?? [];
     list.push(game);
     buckets.set(id, list);
   }
+  for (const [id, games] of buckets) buckets.set(id, withoutProvisionalStart(games));
+  const asc = [...buckets.values()].flat().sort((a, b) => a.played_ts - b.played_ts);
   // Dieselbe Reihenfolge wie die Karten des Starts: die zuletzt aktivsten
   // Paare zuerst, bei Gleichstand entscheidet die jüngste Partie.
   const ordered = [...buckets.values()].sort((a, b) => {

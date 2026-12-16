@@ -119,7 +119,8 @@ pub fn collect_due(conn: &Connection, now: i64, puzzle_goal: i64) -> Result<DueS
             &[day_start, day_end],
         )? > 0,
         unanalyzed: one(
-            "SELECT COUNT(*) FROM games WHERE analyzed = 0 AND analysis_excluded = 0",
+            "SELECT COUNT(*) FROM games
+             WHERE analyzed = 0 AND analysis_excluded = 0 AND TRIM(moves) != ''",
             &[],
         )
         .unwrap_or(0),
@@ -921,7 +922,7 @@ mod tests {
         )
         .unwrap();
         conn.execute(
-            "INSERT INTO games (source, source_id, analyzed) VALUES ('manual', 'open', 0)",
+            "INSERT INTO games (source, source_id, analyzed, moves) VALUES ('manual', 'open', 0, 'e4 e5')",
             [],
         )
         .unwrap();

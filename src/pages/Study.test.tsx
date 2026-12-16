@@ -236,13 +236,40 @@ describe("Study page", () => {
   });
 
   it("marks a fully completed backend plan as done", async () => {
-    mockBackend({ study: liveStudy({ due_now: 0, unanalyzed: 0, today_puzzle_attempts: 30 }) });
+    const today = Math.floor(Date.now() / 1000 / DAY);
+    mockBackend({
+      study: liveStudy({
+        due_now: 0,
+        unanalyzed: 0,
+        today_puzzle_attempts: 30,
+        activity: [...Array(7)].map((_, index) => ({
+          day_ts: (today - 6 + index) * DAY,
+          puzzle_attempts: index === 6 ? 30 : 0,
+          endgame_attempts: 0,
+          rep_reviews: index === 6 ? 12 : 0,
+          game_reviews: index === 6 ? 1 : 0,
+        })),
+      }),
+    });
     renderStudy();
 
     expect(await screen.findByText("Tagesplan komplett · starke Arbeit!")).toBeTruthy();
     await waitFor(() => {
       expect(screen.getAllByText("Erledigt")).toHaveLength(3);
     });
+  });
+
+  it("leaves out tasks that had nothing to do today", async () => {
+    // Nichts fällig und heute nichts wiederholt oder analysiert: Das sind
+    // keine erledigten Aufgaben, sondern keine · „2 von 3 erledigt" log.
+    mockBackend({ study: liveStudy({ due_now: 0, unanalyzed: 0, today_puzzle_attempts: 3 }) });
+    renderStudy();
+
+    expect(await screen.findByText("3 / 10")).toBeTruthy();
+    expect(document.querySelector("[data-session-item='reviews']")).toBeNull();
+    expect(document.querySelector("[data-session-hero='reviews']")).toBeNull();
+    expect(document.querySelector("[data-session-item='analysis']")).toBeNull();
+    expect(screen.queryByText(/2 von 3/)).toBeNull();
   });
 
   it("lifts the first open task out of the list and into one block", async () => {

@@ -37,6 +37,13 @@ function share(allocation: AreaNeed[], area: string): number {
 }
 
 describe("buildAllocation", () => {
+  it("splits the weekly budget into minutes that add up to it", () => {
+    for (const budget of [180, 181, 95, 300]) {
+      const total = buildAllocation([], budget, 1600).reduce((sum, need) => sum + need.minutes, 0);
+      expect(total).toBe(budget);
+    }
+  });
+
   it("starts from the rating-band prior when there are no findings", () => {
     // Unter 1.400 dominiert Taktik, über 2.000 gewinnen Eröffnung und Endspiel.
     const beginner = buildAllocation([], 300, 1150);

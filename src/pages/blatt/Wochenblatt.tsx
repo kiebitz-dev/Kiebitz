@@ -73,9 +73,10 @@ function Vorzeichen({
   leise: boolean;
   klein?: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <span
-      className={`blatt-zahl w-[58px] flex-none text-end ${klein ? "text-[11px]" : "text-[12px]"}`}
+      className={`blatt-zahl w-[72px] flex-none text-end ${klein ? "text-[11px]" : "text-[12px]"}`}
       style={{
         color: leise
           ? "var(--color-ink3)"
@@ -84,7 +85,7 @@ function Vorzeichen({
             : "var(--color-loss)",
       }}
     >
-      {formatDelta(change)}
+      {formatDelta(change, t("wk.points"))}
     </span>
   );
 }
@@ -174,7 +175,9 @@ export default function Wochenblatt({
         </div>
       ) : (
         <>
-          <div className="mt-2 text-[12.5px] leading-[1.6] text-ink3">{t("wk.changesQuiet")}</div>
+          <div className="mt-2 text-[12.5px] leading-[1.6] text-ink3">
+            {t(report.quiet ? "wk.changesQuietLargest" : "wk.changesQuiet")}
+          </div>
           {report.quiet && (
             <div className="mt-1.5">
               <Veraenderung change={report.quiet} leise letzte />

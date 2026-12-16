@@ -182,6 +182,7 @@ export default function Study({
             program,
             weeklyMinutes: settings.weekly_minutes,
             trainingDays,
+            puzzleGoal: settings.puzzle_goal,
           })
         : null;
 
@@ -511,25 +512,33 @@ export default function Study({
     if (data) {
       // Fällige Wiederholungen, Tagesdosis und offene Analysen sind Mengen,
       // keine Zeitbudgets · sie hängen deshalb nicht am Wochenplan, sondern
-      // stehen jeden Tag hier. Auch erledigt: der erreichte Zustand ist die
-      // halbe Rückmeldung.
+      // stehen jeden Tag hier, sobald es etwas zu tun gab. Auch erledigt: der
+      // erreichte Zustand ist die halbe Rückmeldung.
       const puzzleTarget = dose ? dose.perDay : data.puzzle_goal;
+      const today = data.activity[data.activity.length - 1];
+      // Wiederholungen und Analyse stehen nur da, wenn heute etwas anfiel ·
+      // vorher galten sie bei leerer Warteschlange als „erledigt“, und
+      // „2 von 3 erledigt“ hieß dann: zwei Aufgaben, die es nie gab.
+      if (data.due_now > 0 || (today?.rep_reviews ?? 0) > 0) {
+        items.push(
+          {
+            id: "reviews",
+            area: "openings",
+            icon: BookOpen,
+            label: t("st.taskReviews"),
+            detail: t("st.due", { n: deInt(data.due_now) }),
+            minutes: null,
+            done: data.due_now === 0,
+            auto: false,
+            action: {
+              label: t("dash.train"),
+              heroLabel: t("st.toRepertoire"),
+              run: () => go("repertoire"),
+            },
+          }
+        );
+      }
       items.push(
-        {
-          id: "reviews",
-          area: "openings",
-          icon: BookOpen,
-          label: t("st.taskReviews"),
-          detail: t("st.due", { n: deInt(data.due_now) }),
-          minutes: null,
-          done: data.due_now === 0,
-          auto: false,
-          action: {
-            label: t("dash.train"),
-            heroLabel: t("st.toRepertoire"),
-            run: () => go("repertoire"),
-          },
-        },
         {
           id: "puzzles",
           area: "tactics",
@@ -548,23 +557,27 @@ export default function Study({
                 dose ? { minRating: dose.minRating, maxRating: dose.maxRating } : undefined
               ),
           },
-        },
-        {
-          id: "analysis",
-          area: "analysis",
-          icon: Cpu,
-          label: t("st.taskAnalysis"),
-          detail: t("st.gamesPending", { n: deInt(data.unanalyzed) }),
-          minutes: null,
-          done: data.unanalyzed === 0,
-          auto: false,
-          action: {
-            label: t("dash.start"),
-            heroLabel: t("st.toAnalysis"),
-            run: () => go("analysis"),
-          },
         }
       );
+      if (data.unanalyzed > 0 || (today?.game_reviews ?? 0) > 0) {
+        items.push(
+          {
+            id: "analysis",
+            area: "analysis",
+            icon: Cpu,
+            label: t("st.taskAnalysis"),
+            detail: t("st.gamesPending", { n: deInt(data.unanalyzed) }),
+            minutes: null,
+            done: data.unanalyzed === 0,
+            auto: false,
+            action: {
+              label: t("dash.start"),
+              heroLabel: t("st.toAnalysis"),
+              run: () => go("analysis"),
+            },
+          }
+        );
+      }
     }
     return items;
   }, [state, data, todayIso, areaAction, dose, t, locale, go, openPuzzles, desktop, toggleUnit]);
@@ -666,8 +679,12 @@ export default function Study({
     // Steht ein Budget in den Einstellungen, ist es auf allen Geräten dasselbe
     // · das ist die halbe Aussage dieser Zeile.
     t("st.weekBudgetSource", { m: deInt(plan?.weeklyMinutes ?? 0) })
+  ) : plan?.budgetIsDefault ? (
+    // Zu wenig gemessen für einen Schnitt · dann rechnet der Plan mit einem
+    // Startwert, und genau der muss hier stehen, nicht der zu kleine Schnitt.
+    t("st.weekBudgetDefault", { m: deInt(plan.weeklyMinutes) })
   ) : (
-    t("st.weekBudgetObserved", { m: deInt(state?.observedWeeklyMinutes ?? 0) })
+    t("st.weekBudgetObserved", { m: deInt(plan?.weeklyMinutes ?? state?.observedWeeklyMinutes ?? 0) })
   );
 
   /* Der Wochenvorschlag gehört zu Kiebitz Plus. Von Hand planen, verschieben

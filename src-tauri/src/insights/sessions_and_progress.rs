@@ -1,5 +1,28 @@
 // ── Block E · Sessions ───────────────────────────────────────────────────────
 
+/// Nach wie vielen Partien aufhören · 0 = keine Empfehlung.
+///
+/// Erster Index mit belastbarem Abfall gegenüber Partie 1, aber nur, wenn der
+/// Abfall bleibt: Jeder spätere Index mit genug Partien muss ebenfalls darunter
+/// liegen. Sonst stand „Hör nach 3 Partien auf" neben „Partie 5+: 59,3 %", dem
+/// besten Wert der ganzen Reihe.
+fn recommended_length(by_index: &[SessionIndex]) -> i64 {
+    let Some(first) = by_index.first().map(|b| b.score_pct) else {
+        return 0;
+    };
+    let dropped = |bucket: &SessionIndex| bucket.score_pct <= first - 5.0;
+    for (position, bucket) in by_index.iter().enumerate().skip(1) {
+        if bucket.games >= 10 && dropped(bucket) {
+            let lasting = by_index[position + 1..]
+                .iter()
+                .filter(|later| later.games >= 10)
+                .all(dropped);
+            return if lasting { bucket.index - 1 } else { 0 };
+        }
+    }
+    0
+}
+
 fn session_insights(
     views: &[GameView],
     sessions: &[(usize, i64)],
@@ -96,15 +119,7 @@ fn session_insights(
         })
         .collect();
 
-    // Empfehlung: erster Index mit belastbarem Abfall gegenüber Partie 1.
-    if let Some(first) = out.by_index.first().map(|b| b.score_pct) {
-        for bucket in out.by_index.iter().skip(1) {
-            if bucket.games >= 10 && bucket.score_pct <= first - 5.0 {
-                out.recommended_length = bucket.index - 1;
-                break;
-            }
-        }
-    }
+    out.recommended_length = recommended_length(&out.by_index);
 
     out.requeue = Requeue {
         fast_games,

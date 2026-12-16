@@ -97,11 +97,19 @@ export default function Openings({
 
       {repertoire.nodes > 0 && totals.games > 0 && (
         <div className="grid grid-cols-2 gap-4 min-[1050px]:grid-cols-4">
+          {/* Dieselbe Abdeckung wie auf der Repertoire-Seite: Eine Partie ist
+              gedeckt, solange nicht ich das Buch verlasse. „Ganz im Buch
+              geblieben“ stand hier vorher und las sich neben deren 70 % als
+              Widerspruch (3 %), obwohl es eine andere Frage beantwortet. */}
           <Kpi
-            label={t("ins.opInBook")}
-            value={`${Math.round((totals.inBook / totals.games) * 100)} %`}
-            sub={t("ins.opInBookSub", { n: deInt(totals.inBook), total: deInt(totals.games) })}
-            tone={totals.inBook / totals.games >= 0.5 ? "good" : "warn"}
+            label={t("ins.opCoverage")}
+            value={`${Math.round(((totals.games - totals.mine) / totals.games) * 100)} %`}
+            sub={t("ins.opCoverageSub", {
+              n: deInt(totals.games - totals.mine),
+              total: deInt(totals.games),
+              m: deInt(Math.ceil(repertoire.plies / 2)),
+            })}
+            tone={(totals.games - totals.mine) / totals.games >= 0.5 ? "good" : "warn"}
           />
           <Kpi
             label={t("ins.opMineFirst")}

@@ -92,6 +92,16 @@ export function countsForRating(game: GameSummary): boolean {
   return game.has_moves ?? Boolean(game.moves?.trim());
 }
 
+/**
+ * Eine Kurve auf höchstens `max` Punkte ausdünnen · erster und letzter Punkt
+ * bleiben, denn zwischen ihnen liegt die Veränderung, die daneben steht.
+ */
+export function thinSpark(values: number[], max: number): number[] {
+  if (values.length <= max) return [...values];
+  const step = (values.length - 1) / (max - 1);
+  return Array.from({ length: max }, (_, index) => values[Math.round(index * step)]);
+}
+
 export interface DashboardOptions {
   locale: Locale;
   ccUser: string;
@@ -172,8 +182,17 @@ export function buildDashboard(
         const value = bucket[bucket.length - 1].my_elo;
         const older = bucket.filter((g) => g.played_ts <= cutoff30d);
         const ref = older.length > 0 ? older[older.length - 1].my_elo : bucket[0].my_elo;
-        let spark = bucket.slice(-SPARK_LENGTH).map((g) => g.my_elo);
-        if (spark.length === 1) spark = [spark[0], spark[0]];
+        // Die Kurve zeigt dasselbe Fenster wie die Zahl daneben: vom Stand vor
+        // 30 Tagen bis heute. Vorher waren es die letzten zwölf Partien, wie
+        // alt auch immer · ein ruhender Modus zeigte dann „+0 · 30 Tage“ neben
+        // einer sichtbar fallenden Linie.
+        const recentElo = bucket.filter((g) => g.played_ts > cutoff30d).map((g) => g.my_elo);
+        const spark = thinSpark(
+          recentElo.length > 0 && older.length > 0 ? [ref, ...recentElo] : recentElo,
+          SPARK_LENGTH
+        );
+        if (spark.length === 0) spark.push(value);
+        if (spark.length === 1) spark.push(spark[0]);
         cards.push({
           id: seriesId(platform, tc, variant),
           platform,
@@ -328,6 +347,8 @@ export function historyPoints(
 
 export interface LiveInsights {
   totalGames: number;
+  /** Von der Auswertung ausgenommene Partien · erklärt den Abstand zur Datenbank. */
+  excludedGames: number;
   winRate: number;
   avgAccuracy: number | null;
   avgOppElo: number;
@@ -405,6 +426,7 @@ function averageAccuracy(games: GameSummary[]): number | null {
 }
 
 export function buildInsights(records: GameSummary[], locale: Locale = "en"): LiveInsights {
+  const excludedGames = records.filter((game) => game.analysis_excluded).length;
   records = records.filter((game) => !game.analysis_excluded);
   const t = translator(locale);
   const months = monthNames(locale);
@@ -599,6 +621,7 @@ export function buildInsights(records: GameSummary[], locale: Locale = "en"): Li
 
   return {
     totalGames: total,
+    excludedGames,
     winRate: winPct(records),
     avgAccuracy,
     avgOppElo,
@@ -612,7 +635,14 @@ export function buildInsights(records: GameSummary[], locale: Locale = "en"): Li
     whiteAdvantagePts: Math.round((wWhite - wBlack) * 10) / 10,
     topSlot,
     scoreRate: scorePct(records),
-    analysisCoverage: total > 0 ? Math.round((records.filter((game) => game.analyzed).length / total) * 100) : 0,
+    // Partien ohne Züge kann keine Engine analysieren · die Warteschlange auf
+    // der Übersicht zählt sie nicht, also zählen sie hier auch nicht mit.
+    analysisCoverage: (() => {
+      const playable = records.filter((game) => game.moves_count > 0);
+      return playable.length > 0
+        ? Math.floor((playable.filter((game) => game.analyzed).length / playable.length) * 100)
+        : 0;
+    })(),
     accuracyConsistency,
     recentForm: {
       games: recentGames.length,

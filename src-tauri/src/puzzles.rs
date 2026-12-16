@@ -971,12 +971,12 @@ fn puzzle_stats_from_conn(
         )
         .map_err(|e| e.to_string())?;
 
-    // Serie: aufeinanderfolgende Tage (rückwärts ab heute) mit ≥ 1 gelöstem Puzzle.
+    // Serie: aufeinanderfolgende Tage (rückwärts ab heute) mit ≥ 1 Versuch ·
+    // dieselbe Zählung wie Tagesziel und Trainingsserie. Mit „≥ 1 gelöst"
+    // stand nach einem verfehlten Puzzle „0 Tage" neben „1 Tag" im Training.
     let days: Vec<i64> = {
         let mut stmt = conn
-            .prepare(
-                "SELECT DISTINCT ts / 86400 FROM puzzle_attempts WHERE solved = 1 ORDER BY 1 DESC",
-            )
+            .prepare("SELECT DISTINCT ts / 86400 FROM puzzle_attempts ORDER BY 1 DESC")
             .map_err(|e| e.to_string())?;
         let rows = stmt
             .query_map([], |r| r.get(0))
@@ -985,7 +985,7 @@ fn puzzle_stats_from_conn(
             .map_err(|e| e.to_string())?
     };
     let today = now / 86_400;
-    let streak = solved_streak(&days, today);
+    let streak = attempt_streak(&days, today);
 
     let history: Vec<i64> = {
         let mut stmt = conn
@@ -1344,7 +1344,7 @@ fn puzzle_insights_from_conn(
     })
 }
 
-fn solved_streak(days: &[i64], today: i64) -> i64 {
+fn attempt_streak(days: &[i64], today: i64) -> i64 {
     let mut streak = 0i64;
     let mut expect = today;
     for &day in days {
@@ -1352,7 +1352,7 @@ fn solved_streak(days: &[i64], today: i64) -> i64 {
             streak += 1;
             expect -= 1;
         } else if day == expect - 1 && streak == 0 {
-            // Nothing solved today: a still-active streak may start yesterday.
+            // Nothing tried today: a still-active streak may start yesterday.
             streak = 1;
             expect = day - 1;
         } else {
@@ -1618,11 +1618,11 @@ mod tests {
     }
 
     #[test]
-    fn solved_streak_handles_today_yesterday_and_gaps() {
-        assert_eq!(solved_streak(&[10, 9, 8], 10), 3);
-        assert_eq!(solved_streak(&[9, 8], 10), 2);
-        assert_eq!(solved_streak(&[10, 8], 10), 1);
-        assert_eq!(solved_streak(&[], 10), 0);
+    fn attempt_streak_handles_today_yesterday_and_gaps() {
+        assert_eq!(attempt_streak(&[10, 9, 8], 10), 3);
+        assert_eq!(attempt_streak(&[9, 8], 10), 2);
+        assert_eq!(attempt_streak(&[10, 8], 10), 1);
+        assert_eq!(attempt_streak(&[], 10), 0);
     }
 
     fn candidate(ply: u32, best_uci: &str, loss: f64) -> OwnPuzzleCandidate {

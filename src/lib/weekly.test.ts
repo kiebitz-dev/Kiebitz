@@ -138,6 +138,18 @@ describe("comparing two weeks", () => {
     expect(formatDelta(blunders!)).toBe("+2,7");
   });
 
+  it("writes the difference of two rates in percentage points", () => {
+    const change = {
+      key: "puzzle_rate",
+      from: 50,
+      to: 78,
+      delta: 28,
+      unit: "pct",
+    } as unknown as Parameters<typeof formatDelta>[0];
+    expect(formatDelta(change)).toBe("+28,0 Pp.");
+    expect(formatDelta(change, "pp")).toBe("+28,0 pp");
+  });
+
   it("stays silent about a metric that is missing on either side", () => {
     const after = window(7 * DAY, [metric({ key: "acc_overall", value: 80, n: 12, sd: 7 })]);
     expect(compareMetric(before, after, "blunders_per100")).toBeNull();

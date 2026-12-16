@@ -314,7 +314,11 @@ export default function InsightsV2({
             {
               name: t("nav.games"),
               wert: deInt(live.totalGames),
-              neben: t("blatt.analysedShort", { p: de(live.analysisCoverage) }),
+              neben:
+                t("blatt.analysedShort", { p: de(live.analysisCoverage) }) +
+                (live.excludedGames > 0
+                  ? ` · ${t("ins.excludedGames", { n: deInt(live.excludedGames) })}`
+                  : ""),
             },
             {
               name: t("ins.avgAccuracy"),

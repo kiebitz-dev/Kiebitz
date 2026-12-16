@@ -4,6 +4,37 @@
 mod tests {
     use super::*;
 
+    fn bucket(index: i64, games: i64, score_pct: f64) -> SessionIndex {
+        SessionIndex { index, games, score_pct, accuracy: None }
+    }
+
+    #[test]
+    fn session_length_needs_a_drop_that_lasts() {
+        // Partie 4 fällt ab, Partie 5+ ist aber der beste Wert der Reihe ·
+        // daraus folgt keine Empfehlung, nach drei Partien aufzuhören.
+        let recovering = [
+            bucket(1, 400, 55.0),
+            bucket(2, 300, 54.0),
+            bucket(3, 200, 53.0),
+            bucket(4, 120, 48.0),
+            bucket(5, 150, 59.3),
+        ];
+        assert_eq!(recommended_length(&recovering), 0);
+
+        let lasting = [
+            bucket(1, 400, 55.0),
+            bucket(2, 300, 54.0),
+            bucket(3, 200, 48.0),
+            bucket(4, 120, 47.0),
+            bucket(5, 150, 44.0),
+        ];
+        assert_eq!(recommended_length(&lasting), 2);
+
+        // Zu dünn besetzte spätere Indizes stimmen nicht mit ab.
+        let thin_tail = [bucket(1, 400, 55.0), bucket(2, 300, 48.0), bucket(3, 4, 70.0)];
+        assert_eq!(recommended_length(&thin_tail), 1);
+    }
+
     /// Bauteile für das Befundfenster: `count` Partien im Abstand
     /// `every_days`, die letzte heute.
     fn window_games(count: usize, every_days: i64, now: i64) -> Vec<RawGame> {

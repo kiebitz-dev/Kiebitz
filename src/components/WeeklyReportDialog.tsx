@@ -88,6 +88,7 @@ function Block({ name, children }: { name: string; children: ReactNode }) {
  * grün. Als bloße farbige Zahl am Zeilenende war das nicht zu sehen.
  */
 function DeltaPill({ change, quiet = false }: { change: WeeklyChange; quiet?: boolean }) {
+  const { t } = useI18n();
   const tone = quiet
     ? "border-line2 bg-panel3 text-ink3"
     : change.better
@@ -99,7 +100,7 @@ function DeltaPill({ change, quiet = false }: { change: WeeklyChange; quiet?: bo
       className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-[3px] text-[11.5px] font-medium tabular-nums ${tone}`}
     >
       <Arrow size={11} aria-hidden="true" />
-      {formatDelta(change)}
+      {formatDelta(change, t("wk.points"))}
     </span>
   );
 }
@@ -306,7 +307,9 @@ export default function WeeklyReportDialog({
         </ul>
       ) : (
         <>
-          <p className="text-[12.5px] leading-relaxed text-ink3">{t("wk.changesQuiet")}</p>
+          <p className="text-[12.5px] leading-relaxed text-ink3">
+            {t(report.quiet ? "wk.changesQuietLargest" : "wk.changesQuiet")}
+          </p>
           {report.quiet && (
             <ul className="mt-2.5">
               <ChangeRow change={report.quiet} quiet />

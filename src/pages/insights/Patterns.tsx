@@ -38,6 +38,13 @@ export default function Patterns({
 }) {
   const { t } = useI18n();
   const { sessions } = deep;
+  // Ohne Ratingverlust gibt es keinen Anteil daran · „0,0 % des Verlusts
+  // stammen aus drei Sitzungen" war eine Aussage über nichts.
+  const hasLoss = sessions.damage.total_loss < 0;
+  const damageSummary = hasLoss
+    ? t("ins.paDamageSummary", { p: de(sessions.damage.worst3_pct) })
+    : t("ins.paDamageNone");
+  const worst3 = hasLoss ? `${de(sessions.damage.worst3_pct)} %` : "—";
   const maxActivity = Math.max(1, ...live.activity.values.flat());
 
   const indexData = sessions.by_index.map((bucket) => ({
@@ -174,7 +181,7 @@ export default function Patterns({
 
       <Section
         title={t("ins.paDamageTitle")}
-        summary={t("ins.paDamageSummary", { p: de(sessions.damage.worst3_pct) })}
+        summary={damageSummary}
         disabled={sessions.damage.sessions < 10}
       >
         <div className="grid grid-cols-2 gap-2 min-[700px]:grid-cols-3">
@@ -185,7 +192,7 @@ export default function Patterns({
           />
           <Stat
             label={t("ins.paWorst3")}
-            value={`${de(sessions.damage.worst3_pct)} %`}
+            value={worst3}
             hint={t("ins.paWorst3Hint")}
           />
           <Stat

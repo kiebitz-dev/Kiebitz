@@ -195,6 +195,7 @@ export function DEMO_PLAN_STATE(_locale: Locale): StudyState {
       dose: { minRating: 1420, maxRating: 1670, perDay: 15, theme: "fork" },
       weeklyMinutes: 240,
       budgetFromSettings: false,
+      budgetIsDefault: false,
       rating: 1486,
       trainingDayCount: 5,
     },

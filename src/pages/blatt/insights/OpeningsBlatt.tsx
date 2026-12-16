@@ -111,8 +111,19 @@ export default function OpeningsBlatt({
       spalten="1.15fr 1.35fr 1.5fr 1.2fr"
       felder={[
         {
-          label: t("ins.opInBook"),
-          wert: t("ins.opInBookSub", { n: deInt(summe.buch), total: deInt(summe.partien) }),
+          // Dieselbe Abdeckung wie auf der Repertoire-Seite · siehe Openings.tsx.
+          label: t("ins.opCoverage"),
+          wert:
+            summe.partien > 0
+              ? `${deInt(Math.round(((summe.partien - summe.meine) / summe.partien) * 100))} % · ${t(
+                  "ins.opCoverageSub",
+                  {
+                    n: deInt(summe.partien - summe.meine),
+                    total: deInt(summe.partien),
+                    m: deInt(Math.ceil(repertoire.plies / 2)),
+                  }
+                )}`
+              : "—",
           gross: true,
         },
         {

@@ -66,7 +66,15 @@ export default function Overview({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4 min-[1050px]:grid-cols-4">
-        <Kpi label={t("ins.totalGames")} value={deInt(live.totalGames)} sub={t("ins.localDb")} />
+        <Kpi
+          label={t("ins.totalGames")}
+          value={deInt(live.totalGames)}
+          sub={
+            live.excludedGames > 0
+              ? t("ins.excludedGames", { n: deInt(live.excludedGames) })
+              : t("ins.localDb")
+          }
+        />
         <Kpi
           label={t("ins.scoreRate")}
           value={`${de(live.scoreRate)} %`}

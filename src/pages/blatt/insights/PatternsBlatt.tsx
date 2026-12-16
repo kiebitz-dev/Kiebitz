@@ -35,6 +35,13 @@ export default function PatternsBlatt({
 }) {
   const { t } = useI18n();
   const { sessions } = deep;
+  // Ohne Ratingverlust gibt es keinen Anteil daran · „0,0 % des Verlusts
+  // stammen aus drei Sitzungen" war eine Aussage über nichts.
+  const hasLoss = sessions.damage.total_loss < 0;
+  const damageSummary = hasLoss
+    ? t("ins.paDamageSummary", { p: de(sessions.damage.worst3_pct) })
+    : t("ins.paDamageNone");
+  const worst3 = hasLoss ? `${de(sessions.damage.worst3_pct)} %` : "—";
 
   const erste = sessions.by_index[0];
   const letzte = sessions.by_index[sessions.by_index.length - 1];
@@ -72,7 +79,7 @@ export default function PatternsBlatt({
             },
             {
               name: t("ins.paWorst3"),
-              wert: `${de(sessions.damage.worst3_pct)} %`,
+              wert: worst3,
               neben: t("ins.paWorst3Hint"),
             },
           ]}
@@ -114,7 +121,7 @@ export default function PatternsBlatt({
 
   const schaden = (
     <div>
-      <Rubrik weg={t("ins.paDamageSummary", { p: de(sessions.damage.worst3_pct) })}>
+      <Rubrik weg={damageSummary}>
         {t("ins.paDamageTitle")}
       </Rubrik>
       <Kennzahlen
@@ -126,7 +133,7 @@ export default function PatternsBlatt({
           },
           {
             name: t("ins.paWorst3"),
-            wert: `${de(sessions.damage.worst3_pct)} %`,
+            wert: worst3,
             neben: t("ins.paWorst3Hint"),
           },
           {
@@ -136,7 +143,7 @@ export default function PatternsBlatt({
           },
         ]}
       />
-      {sessions.damage.sessions > 3 && (
+      {hasLoss && sessions.damage.sessions > 3 && (
         <div className="mt-3">
           <div className="flex h-3.5 gap-[2px]">
             <span

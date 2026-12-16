@@ -437,10 +437,15 @@ export function formatMetric(value: number, unit: MetricUnit): string {
   return de(value);
 }
 
-/** Die Veränderung mit Vorzeichen · „+2,4" bzw. „−1,3". */
-export function formatDelta(change: WeeklyChange): string {
+/**
+ * Die Veränderung mit Vorzeichen · „+2,4" bzw. „−1,3".
+ *
+ * Bei Quoten ist der Abstand zweier Prozentwerte ein Abstand in
+ * Prozentpunkten: von 50 % auf 78 % sind +28 Pp., nicht „+28 %“.
+ */
+export function formatDelta(change: WeeklyChange, points = "Pp."): string {
   const sign = change.delta > 0 ? "+" : "";
-  return `${sign}${de(change.delta)}${change.unit === "pct" ? " %" : ""}`;
+  return `${sign}${de(change.delta)}${change.unit === "pct" ? ` ${points}` : ""}`;
 }
 
 /**

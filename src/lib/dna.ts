@@ -59,7 +59,10 @@ export function buildDna(deep: DeepInsights, live: LiveInsights): DnaAxis[] {
 
   // ── Eröffnung: Vorbereitung greift, wenn man im Buch bleibt ───────────────
   const openingAccuracy = live.phaseAccuracy.find((p) => p.phase === "opening");
-  const bookGames = repertoire.by_side.reduce((sum, s) => sum + s.in_book, 0);
+  // Abdeckung wie auf der Repertoire-Seite: gedeckt ist, wer das Buch nicht
+  // selbst verlässt. Weicht der Gegner ab, spricht das nicht gegen die eigene
+  // Vorbereitung.
+  const bookGames = repertoire.by_side.reduce((sum, s) => sum + s.games - s.mine, 0);
   const bookTotal = repertoire.by_side.reduce((sum, s) => sum + s.games, 0);
   const bookShare = bookTotal > 0 ? (bookGames / bookTotal) * 100 : null;
   const openingParts: number[] = [];
@@ -67,7 +70,7 @@ export function buildDna(deep: DeepInsights, live: LiveInsights): DnaAxis[] {
     openingParts.push(scale(openingAccuracy.accuracy, 62, 94));
   }
   if (bookShare != null && repertoire.nodes > 0) {
-    openingParts.push(scale(bookShare, 10, 75));
+    openingParts.push(scale(bookShare, 30, 90));
   }
   const opening: DnaAxis = {
     key: "opening",
@@ -94,7 +97,10 @@ export function buildDna(deep: DeepInsights, live: LiveInsights): DnaAxis[] {
   // ── Verteidigung: verlorene Stellungen noch retten ────────────────────────
   const defense: DnaAxis = {
     key: "defense",
-    value: scale(content.defense.save_pct, 2, 35),
+    // Aus −2 noch etwas zu holen, gelingt im Schnitt etwa jeder vierten
+    // Partie · die Mitte der Skala liegt dort. Mit der alten Obergrenze von
+    // 35 % las sich eine Rettungsquote von 34 % als „97 von 100“.
+    value: scale(content.defense.save_pct, 5, 50),
     field: null,
     reliable: content.defense.games >= 12,
     detail: `${content.defense.save_pct} %`,
