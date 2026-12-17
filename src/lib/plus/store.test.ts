@@ -443,6 +443,31 @@ describe("when the key store refuses the value", () => {
     expect(featureUnlocked("no_ads", plusState())).toBe(true);
   });
 
+  it("stays signed in when something in front of the API answers 403", async () => {
+    await signInWithWorkingApi();
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(new Response("Forbidden", { status: 403 }))
+    );
+
+    await refreshEntitlement({ force: true });
+
+    expect(plusState().signedIn).toBe(true);
+    expect(featureUnlocked("no_ads", plusState())).toBe(true);
+  });
+
+  it("signs out only when the API rejects the session", async () => {
+    await signInWithWorkingApi();
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ error: { code: "invalid_session" } }), { status: 401 })
+      )
+    );
+
+    await refreshEntitlement({ force: true });
+
+    expect(plusState().signedIn).toBe(false);
+  });
+
   it("does not call a bad signature a network problem", async () => {
     await signInWithWorkingApi();
     // Dieselbe API, aber ein fremder Schlüsselsatz: Die Prüfung schlägt fehl.

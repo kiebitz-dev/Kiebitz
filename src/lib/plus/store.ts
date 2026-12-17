@@ -293,8 +293,10 @@ export async function refreshEntitlement(options: { force?: boolean } = {}): Pro
     ]);
   } catch (error) {
     // Eine ungültige Sitzung ist der einzige Fehler, der den lokalen Zustand
-    // ändert · alles andere lässt den zwischengespeicherten Token stehen.
-    if (error instanceof PlusApiError && (error.status === 401 || error.status === 403)) {
+    // ändert · alles andere lässt den zwischengespeicherten Token stehen. Nur
+    // die 401 der API sagt das; eine 403 kommt für Bearer-Sitzungen nie von
+    // ihr, sondern etwa von einer Firewall davor, und meldete früher ab.
+    if (error instanceof PlusApiError && error.status === 401) {
       await clearSession();
       setState({ refreshing: false, error });
       return;
