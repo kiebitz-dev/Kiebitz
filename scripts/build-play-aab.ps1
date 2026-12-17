@@ -125,11 +125,18 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "Der vorhandene Gradle-Daemon konnte nicht beendet werden."
     }
+    # PowerShell 5.1 macht aus jeder stderr-Zeile bei 2>&1 einen ErrorRecord,
+    # der unter "Stop" abbricht. Gradle schreibt Warnungen nach stderr; ob der
+    # Lauf gescheitert ist, entscheidet allein der Exitcode.
     Push-Location $androidProject
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     try {
-        $signingReportOutput = & $gradlew :app:signingReport --console=plain 2>&1
+        $signingReportOutput = & $gradlew :app:signingReport --console=plain 2>&1 |
+            ForEach-Object { "$_" }
         $signingReportExitCode = $LASTEXITCODE
     } finally {
+        $ErrorActionPreference = $previousErrorAction
         Pop-Location
     }
     $signingReport = $signingReportOutput -join [Environment]::NewLine

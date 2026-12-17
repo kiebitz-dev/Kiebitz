@@ -10,6 +10,18 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# PowerShell 5.1 turns every stderr line captured with 2>&1 into an ErrorRecord
+# that aborts under "Stop". Tools write warnings there; the exit code decides.
+function Invoke-NativeCaptured([scriptblock]$Command) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Command 2>&1 | ForEach-Object { "$_" }
+    } finally {
+        $ErrorActionPreference = $previous
+    }
+}
 $aab = (Resolve-Path -LiteralPath $AabPath).Path
 
 if (-not $AndroidSdk) {
@@ -59,7 +71,7 @@ if ($actualBundletoolHash -ne $bundletoolSha256) {
 
 if (-not $SkipSignature) {
     Write-Host "Checking AAB signature ..."
-    $signatureOutput = & $jarsigner -verify -certs $aab 2>&1
+    $signatureOutput = Invoke-NativeCaptured { & $jarsigner -verify -certs $aab }
     $signatureExitCode = $LASTEXITCODE
     $signatureText = $signatureOutput -join [Environment]::NewLine
     if ($signatureExitCode -ne 0 -or $signatureText -notmatch "jar verified") {
@@ -68,7 +80,7 @@ if (-not $SkipSignature) {
 }
 
 Write-Host "Checking manifest ..."
-$manifestOutput = & $java -jar $BundletoolPath dump manifest "--bundle=$aab" --module=base 2>&1
+$manifestOutput = Invoke-NativeCaptured { & $java -jar $BundletoolPath dump manifest "--bundle=$aab" --module=base }
 $manifestExitCode = $LASTEXITCODE
 $manifest = $manifestOutput -join [Environment]::NewLine
 if ($manifestExitCode -ne 0) {
@@ -172,7 +184,7 @@ namespace Kiebitz.Release
         throw "No native libraries were found in the AAB."
     }
     foreach ($library in $nativeLibraries) {
-        $programHeaders = & $readelf -lW $library.FullName 2>&1
+        $programHeaders = Invoke-NativeCaptured { & $readelf -lW $library.FullName }
         if ($LASTEXITCODE -ne 0) {
             throw "ELF validation failed for $($library.Name)."
         }
