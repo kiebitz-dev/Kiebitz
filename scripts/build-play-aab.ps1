@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$Keystore,
     [string]$Alias = "kiebitz",
@@ -64,6 +64,7 @@ $androidSdk = Find-AndroidSdk
 $jdkHome = Find-JdkHome
 $ndkHome = Join-Path $androidSdk "ndk\$($androidPins.ndk)"
 $npx = (Get-Command npx.cmd -ErrorAction Stop).Source
+$cargo = (Get-Command cargo -ErrorAction Stop).Source
 $keytool = Join-Path $jdkHome "bin\keytool.exe"
 $androidProject = Join-Path $repoRoot "src-tauri\gen\android"
 $gradlew = Join-Path $androidProject "gradlew.bat"
@@ -118,6 +119,13 @@ try {
     $env:ANDROID_KEY_ALIAS = $Alias
     $env:ANDROID_KEY_PASSWORD = $password
 
+    # Die Gradle-Projekte der Tauri-Plugins liegen im Cargo-Registry. Vor dem
+    # ersten Tauri-Build fehlen dort neue Crates, und Gradle bricht ab.
+    & $cargo fetch --manifest-path (Join-Path $repoRoot "src-tauri\Cargo.toml") --locked
+    if ($LASTEXITCODE -ne 0) {
+        throw "cargo fetch ist mit Exitcode $LASTEXITCODE fehlgeschlagen."
+    }
+
     # Ein bereits laufender Gradle-Daemon kann noch mit der Umgebung eines
     # vorherigen (unsignierten) Builds konfiguriert sein. Frisch starten und
     # vorab bestaetigen, dass das Release-Variant den echten Keystore nutzt.
@@ -133,7 +141,7 @@ try {
     $ErrorActionPreference = "Continue"
     try {
         $signingReportOutput = & $gradlew :app:signingReport --console=plain 2>&1 |
-            ForEach-Object { "$_" }
+            ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } }
         $signingReportExitCode = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previousErrorAction

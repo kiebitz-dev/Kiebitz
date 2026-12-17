@@ -17,7 +17,7 @@ function Invoke-NativeCaptured([scriptblock]$Command) {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
-        & $Command 2>&1 | ForEach-Object { "$_" }
+        & $Command 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } }
     } finally {
         $ErrorActionPreference = $previous
     }
