@@ -47,7 +47,8 @@ fn canonical_names() -> &'static HashMap<String, String> {
             }
             for end in cut.into_iter().chain(std::iter::once(name.len())) {
                 let part = name[..end].trim();
-                out.entry(opening_key(part)).or_insert_with(|| part.to_string());
+                out.entry(opening_key(part))
+                    .or_insert_with(|| part.to_string());
             }
         }
         out
@@ -108,13 +109,17 @@ pub fn canonicalize_stored(conn: &Connection) -> Result<(), String> {
         let rows = stmt
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?
     };
     for (id, opening, moves) in chesscom {
         if let Some(name) = opening_by_moves(&moves) {
             if name != opening {
-                conn.execute("UPDATE games SET opening = ?1 WHERE id = ?2", params![name, id])
-                    .map_err(|e| e.to_string())?;
+                conn.execute(
+                    "UPDATE games SET opening = ?1 WHERE id = ?2",
+                    params![name, id],
+                )
+                .map_err(|e| e.to_string())?;
             }
         }
     }
@@ -125,7 +130,8 @@ pub fn canonicalize_stored(conn: &Connection) -> Result<(), String> {
         let rows = stmt
             .query_map([], |r| r.get::<_, String>(0))
             .map_err(|e| e.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?
     };
     for opening in openings {
         let canonical = canonical_opening(&opening);
@@ -146,21 +152,35 @@ mod tests {
 
     #[test]
     fn spellings_from_both_sources_meet() {
-        assert_eq!(opening_key("Caro-Kann Defense"), opening_key("Caro Kann Defense"));
+        assert_eq!(
+            opening_key("Caro-Kann Defense"),
+            opening_key("Caro Kann Defense")
+        );
         assert_eq!(canonical_opening("Caro Kann Defense"), "Caro-Kann Defense");
-        assert_eq!(canonical_opening("Van t Kruijs Opening"), "Van't Kruijs Opening");
+        assert_eq!(
+            canonical_opening("Van t Kruijs Opening"),
+            "Van't Kruijs Opening"
+        );
         assert_eq!(
             canonical_opening("Caro Kann Defense Advance Variation"),
             "Caro-Kann Defense: Advance Variation"
         );
-        assert_eq!(canonical_opening("Queens Pawn Opening"), canonical_opening("Queen's Pawn Opening"));
+        assert_eq!(
+            canonical_opening("Queens Pawn Opening"),
+            canonical_opening("Queen's Pawn Opening")
+        );
         assert_eq!(canonical_opening("Völlig Unbekannt"), "Völlig Unbekannt");
         assert_eq!(canonical_opening(""), "");
     }
 
     #[test]
     fn moves_give_the_lichess_name() {
-        assert_eq!(opening_by_moves("e4 c6 d4 d5 e5 Bf5").as_deref().map(|n| n.starts_with("Caro-Kann Defense: Advance")), Some(true));
+        assert_eq!(
+            opening_by_moves("e4 c6 d4 d5 e5 Bf5")
+                .as_deref()
+                .map(|n| n.starts_with("Caro-Kann Defense: Advance")),
+            Some(true)
+        );
         assert_eq!(opening_by_moves(""), None);
     }
 }

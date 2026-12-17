@@ -38,8 +38,14 @@ const limits = {
   // der im Startbündel liegt. Nachgeprüft, dass kein Paket mitkam: Editor,
   // Spielseite und Chess960-Regeln sind eigene, nachgeladene Chunks.
   // Gemessen: 400,9 KiB und 132,2 KiB gzip, dazu rund zwei Prozent.
-  initialJs: 409 * 1024,
-  initialGzip: 135 * 1024,
+  //
+  // Dezember 2026: Die richtige Mehrzahl („1 game", „2 games") steht als
+  // `{n|game|games}` in gut 200 englischen Texten, und der Übersetzer wählt
+  // die Form über `Intl.PluralRules` · zusammen rund 3 KiB, fast nur
+  // Wörterbuchtext. Gemessen: 411,6 KiB und 135,8 KiB gzip, dazu rund zwei
+  // Prozent.
+  initialJs: 420 * 1024,
+  initialGzip: 138.5 * 1024,
   // Die beiden Grenzen der Startroute standen zuletzt so dicht am Gemessenen,
   // dass sie nichts mehr prüften, sondern nur noch abwarteten: 445,4 von 450
   // KiB und 149,2 von 150 KiB gzip. Über fünf Veröffentlichungen hinweg wuchs

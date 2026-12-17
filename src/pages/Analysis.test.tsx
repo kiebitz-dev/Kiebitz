@@ -721,7 +721,15 @@ describe("Analysis page", () => {
       // Karte · nicht mehr an der Unterkante eines umgebrochenen Absatzes.
       expect(card?.textContent).toContain("Sieg");
       expect(card?.textContent).toContain("Italian Game");
-      expect(card?.textContent).toContain("20.07.2026");
+      // Der Tag des Partie-Endes in der Zeitzone des Geräts · 22:26 UTC ist
+      // in Berlin schon der 20., auf dem CI-Runner noch der 19.
+      expect(card?.textContent).toContain(
+        new Date(onlineGame.played_ts * 1000).toLocaleDateString("de-DE", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        })
+      );
       expect(within(card as HTMLElement).getByRole("link", { name: /Original/ })).toBeTruthy();
     });
   });

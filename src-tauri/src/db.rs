@@ -442,9 +442,9 @@ pub fn init(conn: &Connection) -> Result<(), String> {
     let result = migrate_to_current(conn)
         .and_then(|_| crate::opening_names::canonicalize_stored(conn))
         .and_then(|_| {
-        conn.pragma_update(None, "user_version", SCHEMA_VERSION)
-            .map_err(|e| format!("Schema-Version konnte nicht gespeichert werden: {e}"))
-    });
+            conn.pragma_update(None, "user_version", SCHEMA_VERSION)
+                .map_err(|e| format!("Schema-Version konnte nicht gespeichert werden: {e}"))
+        });
     match result {
         Ok(()) => match conn.execute_batch("COMMIT") {
             Ok(()) => Ok(()),
@@ -2658,7 +2658,11 @@ mod tests {
         let hits = |query: &str| {
             list_games_page(
                 &conn,
-                &GamePageRequest { limit: 25, query: query.into(), ..Default::default() },
+                &GamePageRequest {
+                    limit: 25,
+                    query: query.into(),
+                    ..Default::default()
+                },
             )
             .unwrap()
             .total
