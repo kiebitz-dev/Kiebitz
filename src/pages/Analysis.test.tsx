@@ -721,7 +721,7 @@ describe("Analysis page", () => {
       // Karte · nicht mehr an der Unterkante eines umgebrochenen Absatzes.
       expect(card?.textContent).toContain("Sieg");
       expect(card?.textContent).toContain("Italian Game");
-      expect(card?.textContent).toContain("2026-07-20");
+      expect(card?.textContent).toContain("20.07.2026");
       expect(within(card as HTMLElement).getByRole("link", { name: /Original/ })).toBeTruthy();
     });
   });

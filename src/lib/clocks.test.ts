@@ -25,6 +25,10 @@ describe("time control", () => {
     expect(timeControlLabel("600")).toBe("10");
     expect(timeControlLabel("90")).toBe("1.5");
     expect(timeControlLabel("?")).toBeNull();
+    expect(timeControlLabel("1/259200")).toBeNull();
+    expect(timeControlLabel("1/259200", (key, params) => `${key}:${params?.n}`)).toBe(
+      "common.tc.perMoveDays:3"
+    );
   });
 });
 

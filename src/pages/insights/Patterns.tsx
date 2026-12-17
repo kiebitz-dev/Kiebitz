@@ -19,7 +19,7 @@ import {
 } from "recharts";
 import { barCursor, chart, chartSurface, ChartTooltip } from "../../components/chartTheme";
 import { useI18n } from "../../lib/i18n";
-import { de, deInt } from "../../lib/format";
+import { axisNumber, de, deInt } from "../../lib/format";
 import type { DeepInsights } from "../../lib/insights";
 import type { LiveInsights } from "../../lib/stats";
 import type { Finding } from "../../lib/findings";
@@ -72,7 +72,7 @@ export default function Patterns({
         />
         <Kpi
           label={t("ins.bounceBack")}
-          value={`${live.bounceBack.scorePct} %`}
+          value={`${axisNumber(live.bounceBack.scorePct)} %`}
           sub={t("ins.afterLoss", { n: live.bounceBack.games })}
         />
         <Kpi
@@ -102,7 +102,7 @@ export default function Patterns({
           <BarChart {...chartSurface} data={indexData} margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
             <CartesianGrid stroke={chart.grid} vertical={false} />
             <XAxis dataKey="label" tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.axis }} />
-            <YAxis domain={[0, 100]} tick={chart.tick} tickLine={false} axisLine={false} />
+            <YAxis domain={[0, 100]} tick={chart.tick} tickFormatter={axisNumber} tickLine={false} axisLine={false} />
             <Tooltip content={<ChartTooltip />} cursor={barCursor} />
             <Bar dataKey="score_pct" name={t("ins.scoreRate")} radius={[4, 4, 0, 0]}>
               {indexData.map((bucket) => (
@@ -278,7 +278,7 @@ export default function Patterns({
           <LineChart {...chartSurface} data={live.resultTrend} margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
             <CartesianGrid stroke={chart.grid} vertical={false} />
             <XAxis dataKey="month" tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.axis }} />
-            <YAxis domain={[0, 100]} tick={chart.tick} tickLine={false} axisLine={false} />
+            <YAxis domain={[0, 100]} tick={chart.tick} tickFormatter={axisNumber} tickLine={false} axisLine={false} />
             <Tooltip content={<ChartTooltip />} />
             <Line
               type="monotone"

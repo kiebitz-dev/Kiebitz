@@ -11,7 +11,7 @@ import { Compass, Crosshair, Sparkles } from "lucide-react";
 import { Card } from "../../components/ui";
 import { chart, chartSurface } from "../../components/chartTheme";
 import { useI18n, type Key } from "../../lib/i18n";
-import { de, deInt } from "../../lib/format";
+import { axisNumber, de, deInt } from "../../lib/format";
 import type { DeepInsights } from "../../lib/insights";
 import type { LiveInsights } from "../../lib/stats";
 import type { DnaAxis } from "../../lib/dna";
@@ -121,7 +121,7 @@ export default function Overview({
         />
         <Kpi
           label={t("ins.form20")}
-          value={`${live.recentForm.scorePct} %`}
+          value={`${axisNumber(live.recentForm.scorePct)} %`}
           sub={
             formDelta == null
               ? t("ins.noComparison")

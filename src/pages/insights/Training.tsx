@@ -24,7 +24,7 @@ import {
 import { barCursor, chart, chartSurface, ChartTooltip } from "../../components/chartTheme";
 import { useMobileShell } from "../../components/MobileShell";
 import { useI18n, type Key } from "../../lib/i18n";
-import { dateLocale, de, deInt } from "../../lib/format";
+import { axisNumber, dateLocale, de, deInt } from "../../lib/format";
 import { isoWeek } from "../../lib/dates";
 import { themeLabel, type PuzzleInsights } from "../../lib/puzzles";
 import { studyMetrics, type DeepInsights, type MetricWindow } from "../../lib/insights";
@@ -142,6 +142,7 @@ export default function Training({
               yAxisId="accuracy"
               domain={padDomain(3)}
               tick={chart.tick}
+              tickFormatter={axisNumber}
               tickLine={false}
               axisLine={false}
             />
@@ -150,6 +151,7 @@ export default function Training({
               orientation="right"
               domain={padDomain(40)}
               tick={chart.tick}
+              tickFormatter={axisNumber}
               tickLine={false}
               axisLine={false}
             />
@@ -344,6 +346,7 @@ export default function Training({
               <YAxis
                 yAxisId="load"
                 tick={chart.tick}
+                tickFormatter={axisNumber}
                 tickLine={false}
                 axisLine={false}
                 allowDecimals={false}
@@ -352,6 +355,7 @@ export default function Training({
                 yAxisId="metric"
                 orientation="right"
                 tick={chart.tick}
+                tickFormatter={axisNumber}
                 tickLine={false}
                 axisLine={false}
               />

@@ -25,7 +25,8 @@ import {
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { featuredGame, games as demoGames, profile, type Result, type Source } from "../data/demo";
 import { useBackendInfo } from "../lib/backend";
-import { useI18n } from "../lib/i18n";
+import { LOCALE_TAGS, useI18n } from "../lib/i18n";
+import { formatDay } from "../lib/dates";
 import { deleteGame, getGame, listGamesForExport, listGamesPage, readPgnFile, setGameNote, setGameTags, upsertGames, writePgnFile, type GameRecord } from "../lib/db";
 import { fetchAll } from "../lib/importer";
 import { indexPositions } from "../lib/analysis";
@@ -287,9 +288,7 @@ export default function Games({
   const paged = databaseLoaded ? filtered : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
   const rangeFrom = totalResults === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const rangeTo = Math.min(safePage * pageSize, totalResults);
-  const dateFilterLabel = locale === "de" && dateKey
-    ? dateKey.split("-").reverse().join(".")
-    : dateKey;
+  const dateFilterLabel = dateKey ? formatDay(dateKey, LOCALE_TAGS[locale]) : dateKey;
 
   // ── Filterzustand als Liste ────────────────────────────────────────────────
   // Beide Ansichten zeigen dieselben Filter, nur an anderer Stelle: auf dem

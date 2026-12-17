@@ -1,3 +1,23 @@
+import { dateLocale } from "./format";
+
+/**
+ * Kalendertag zur Anzeige, in der Schreibweise der Oberfläche ("12.12.2026",
+ * "12/12/2026"). Nimmt "YYYY-MM-DD" oder einen ISO-Zeitstempel; was sich nicht
+ * lesen lässt, kommt unverändert zurück.
+ */
+export function formatDay(iso: string, tag: string = dateLocale()): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  if (!match) return iso;
+  const day = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (Number.isNaN(day.getTime())) return iso;
+  return day.toLocaleDateString(tag, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }

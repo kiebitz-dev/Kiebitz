@@ -22,7 +22,7 @@ import {
 import { barCursor, chart, chartSurface, ChartTooltip } from "../../components/chartTheme";
 import { useMobileShell } from "../../components/MobileShell";
 import { useI18n, type Key } from "../../lib/i18n";
-import { de, deInt } from "../../lib/format";
+import { axisNumber, de, deInt, moveNo } from "../../lib/format";
 import { tcLabel } from "../../lib/gameUi";
 import type { DeepInsights, FormatStat } from "../../lib/insights";
 import { toReference, REFERENCE_LABEL, REFERENCE_SOURCE } from "../../lib/formatScale";
@@ -121,7 +121,7 @@ export default function Time({
           <BarChart {...chartSurface} data={speedData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
             <CartesianGrid stroke={chart.grid} vertical={false} />
             <XAxis dataKey="label" tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.axis }} />
-            <YAxis tick={chart.tick} tickLine={false} axisLine={false} />
+            <YAxis tick={chart.tick} tickFormatter={axisNumber} tickLine={false} axisLine={false} />
             <Tooltip content={<ChartTooltip />} cursor={barCursor} />
             <Bar dataKey="errors_per_100" name={t("ins.tmErrorsPer100")} radius={[4, 4, 0, 0]}>
               {speedData.map((bucket) => (
@@ -187,7 +187,7 @@ export default function Time({
           />
           <Stat
             label={t("ins.tmTroubleStart")}
-            value={t("ins.tmMoveNo", { n: de(time.trouble.first_move) })}
+            value={t("ins.tmMoveNo", { n: moveNo(time.trouble.first_move) })}
             hint={t("ins.tmTroubleStartHint")}
           />
           <Stat
@@ -249,7 +249,7 @@ export default function Time({
           <LineChart {...chartSurface} data={driftData} margin={{ top: 10, right: 10, bottom: 0, left: -18 }}>
             <CartesianGrid stroke={chart.grid} vertical={false} />
             <XAxis dataKey="label" tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.axis }} />
-            <YAxis tick={chart.tick} tickLine={false} axisLine={false} />
+            <YAxis tick={chart.tick} tickFormatter={axisNumber} tickLine={false} axisLine={false} />
             <Tooltip content={<ChartTooltip />} />
             <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} />
             <Line

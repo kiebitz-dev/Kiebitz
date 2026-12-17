@@ -248,7 +248,7 @@ export default function InsightsV2({
                   key={finding.id}
                   titel={t(finding.titleKey, params)}
                   text={t(finding.bodyKey, params)}
-                  schwere={finding.severity}
+                  rang={index + 1}
                   ton={finding.tone}
                   letzte={index === liste.length - 1}
                   onClick={finding.action ? () => onAction(finding) : undefined}
@@ -383,7 +383,7 @@ export default function InsightsV2({
                     key={finding.id}
                     titel={t(finding.titleKey, params)}
                     text={t(finding.bodyKey, params)}
-                    schwere={finding.severity}
+                    rang={index + 1}
                     ton={finding.tone}
                     letzte={index === befundListe.length - 1}
                     onClick={finding.action ? () => onAction(finding) : undefined}

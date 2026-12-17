@@ -27,7 +27,7 @@
  */
 import { Bahn, Bahnkopf, Blatttabelle, Fussnote, Kennzahlen, Rubrik } from "../../../components/blatt/Satz";
 import { useI18n, type Key } from "../../../lib/i18n";
-import { de, deInt } from "../../../lib/format";
+import { de, deInt, moveNo } from "../../../lib/format";
 import type { PhaseErrors } from "../../../lib/analysis";
 import type { DeepInsights } from "../../../lib/insights";
 import type { LiveInsights } from "../../../lib/stats";
@@ -174,7 +174,7 @@ export default function StrengthBlatt({
             ) : (
               <>
                 <span className="blatt-zahl">
-                  {t("ins.tmMoveNo", { n: de(content.decisive.avg_move) })}
+                  {t("ins.tmMoveNo", { n: moveNo(content.decisive.avg_move) })}
                 </span>
                 {" · "}
                 {t("ins.stDecisiveSub", { phase: phasenname(haeufigstePhase) })}
@@ -321,7 +321,7 @@ export default function StrengthBlatt({
           },
           {
             name: t("ins.stLostAt"),
-            wert: t("ins.tmMoveNo", { n: de(content.conversion.lost_at_move) }),
+            wert: t("ins.tmMoveNo", { n: moveNo(content.conversion.lost_at_move) }),
             neben: t("ins.stLostAtHint", { phase: phasenname(content.conversion.phase) }),
           },
           {
@@ -369,7 +369,7 @@ export default function StrengthBlatt({
         {content.decisive.games > 0 && (
           <>
             {t("ins.stDecidedIn", { n: deInt(content.decisive.games) })} ·{" "}
-            {t("ins.tmMoveNo", { n: de(content.decisive.avg_move) })} ·{" "}
+            {t("ins.tmMoveNo", { n: moveNo(content.decisive.avg_move) })} ·{" "}
             {t("ins.stDecisiveSub", { phase: phasenname(haeufigstePhase) })}
           </>
         )}

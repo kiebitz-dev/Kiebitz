@@ -59,6 +59,6 @@ describe("GapsCard", () => {
     expect(within(header()).queryByText("1")).toBeNull();
     expect(within(header()).getByRole("button", { name: /Anzeigen/ })).toBeTruthy();
     // Die Zahl ist trotzdem da · zugeklappt beginnt der Satz mit ihr.
-    expect(screen.getByText(/^1 Züge/)).toBeTruthy();
+    expect(screen.getByText(/^1 Zug /)).toBeTruthy();
   });
 });

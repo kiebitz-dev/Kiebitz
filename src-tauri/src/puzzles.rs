@@ -1180,6 +1180,9 @@ fn puzzle_insights_from_conn(
     // klein genug, und so bleiben alle Auswertungen konsistent zueinander.
     struct Attempt {
         ts: i64,
+        /// Derselbe Zeitpunkt als Ortszeit des Geräts · für Stunde und
+        /// Wochentag, damit „nach Uhrzeit" die Uhr meint, die man selbst sieht.
+        local_ts: i64,
         solved: bool,
         rating_after: i64,
         puzzle_rating: i64,
@@ -1188,7 +1191,8 @@ fn puzzle_insights_from_conn(
     let attempts: Vec<Attempt> = {
         let mut stmt = conn
             .prepare(
-                "SELECT ts, solved, rating_after, puzzle_rating, themes
+                "SELECT ts, solved, rating_after, puzzle_rating, themes,
+                        COALESCE(CAST(strftime('%s', ts, 'unixepoch', 'localtime') AS INTEGER), ts)
                  FROM puzzle_attempts ORDER BY ts, id",
             )
             .map_err(|e| e.to_string())?;
@@ -1200,6 +1204,7 @@ fn puzzle_insights_from_conn(
                     rating_after: r.get(2)?,
                     puzzle_rating: r.get(3)?,
                     themes: r.get(4)?,
+                    local_ts: r.get(5)?,
                 })
             })
             .map_err(|e| e.to_string())?;
@@ -1249,10 +1254,10 @@ fn puzzle_insights_from_conn(
             entry.1 += ok;
         }
         // 1970-01-01 war ein Donnerstag → Index 3 in einer Montagswoche.
-        let index = ((attempt.ts.div_euclid(86_400) + 3).rem_euclid(7)) as usize;
+        let index = ((attempt.local_ts.div_euclid(86_400) + 3).rem_euclid(7)) as usize;
         weekday[index].0 += 1;
         weekday[index].1 += ok;
-        let slot = (attempt.ts.rem_euclid(86_400) / 3_600) as usize;
+        let slot = (attempt.local_ts.rem_euclid(86_400) / 3_600) as usize;
         hour[slot].0 += 1;
         hour[slot].1 += ok;
     }

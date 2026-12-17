@@ -5,6 +5,7 @@ import { engineInfo, type EngineInfo } from "../lib/backend";
 import { useT } from "../lib/i18n";
 import { isStoreCapture } from "../lib/storeCapture";
 import { analyzeLive, onEngineDone, onEngineInfo, stopLive, type LiveInfo } from "../lib/analysis";
+import { de } from "../lib/format";
 
 type EngineState =
   | { mode: "checking" }
@@ -41,7 +42,7 @@ function lineEvalLabel(blackToMove: boolean, info: LiveInfo): string {
   if (info.mate_in != null) return `#${sign * info.mate_in}`;
   if (info.eval_cp != null) {
     const cp = (sign * info.eval_cp) / 100;
-    return `${cp >= 0 ? "+" : "−"}${Math.abs(cp).toFixed(2)}`;
+    return `${cp >= 0 ? "+" : "−"}${de(Math.abs(cp), 2)}`;
   }
   return "–";
 }

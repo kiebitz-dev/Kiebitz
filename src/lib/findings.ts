@@ -17,6 +17,7 @@ import type { Area } from "./study";
 import { themeLabel } from "./puzzles";
 import { tcLabel } from "./gameUi";
 import { toReference } from "./formatScale";
+import { moveNo } from "./format";
 
 export type FindingTab = "strength" | "time" | "openings" | "patterns" | "training";
 
@@ -126,7 +127,7 @@ export function buildFindings(deep: DeepInsights, live: LiveInsights): Finding[]
         p: round(time.trouble.share_pct),
         e: round(time.trouble.errors_per_100),
         b: round(time.trouble.baseline_per_100),
-        m: round(time.trouble.first_move),
+        m: moveNo(time.trouble.first_move),
       },
     });
   }
@@ -221,7 +222,7 @@ export function buildFindings(deep: DeepInsights, live: LiveInsights): Finding[]
         n: side.mine,
         p: round(side.mine_score),
         o: round(side.theirs_score),
-        m: round(side.avg_mine_move),
+        m: moveNo(side.avg_mine_move),
       },
       action: { kind: "repertoire" },
     });
@@ -257,7 +258,7 @@ export function buildFindings(deep: DeepInsights, live: LiveInsights): Finding[]
         n: content.conversion.games,
         w: content.conversion.won,
         p: round(content.conversion.score_pct),
-        m: round(content.conversion.lost_at_move),
+        m: moveNo(content.conversion.lost_at_move),
         phase: content.conversion.phase,
       },
       action: { kind: content.conversion.phase === "endgame" ? "endgame" : "puzzles" },

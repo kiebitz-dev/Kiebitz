@@ -26,7 +26,7 @@ import {
   RATING_CHART_HEIGHT,
   type ChartTooltipProps,
 } from "./chartTheme";
-import { deInt } from "../lib/format";
+import { axisNumber, deInt } from "../lib/format";
 import type { HistoryPoint, RatingHistorySeries } from "../lib/stats";
 
 /**
@@ -106,6 +106,7 @@ export default function RatingHistoryChart({
         <YAxis
           domain={live ? ["auto", "auto"] : [1340, 1560]}
           tick={chart.tick}
+          tickFormatter={axisNumber}
           tickLine={false}
           axisLine={false}
         />

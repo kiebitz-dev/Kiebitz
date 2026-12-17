@@ -1,5 +1,6 @@
 import type { Game, Result, Source } from "../data/demo";
-import { translator, type Key, type Locale } from "./i18n";
+import { LOCALE_TAGS, translator, type Key, type Locale } from "./i18n";
+import { formatDay } from "./dates";
 import type { GameSummary } from "./db";
 
 export const resultColor: Record<Result, string> = {
@@ -80,7 +81,7 @@ export function tcLabel(timeClass: string, locale: Locale): string {
  * (Start-Datum aus dem PGN) sonst von der Sortierung ab. Fallback auf
  * `played_at` für Alt-Datensätze ohne Zeitstempel.
  */
-function gameDateKey(r: GameSummary): string {
+export function gameDateKey(r: GameSummary): string {
   if (r.played_ts > 0) {
     const dt = new Date(r.played_ts * 1000);
     const y = dt.getFullYear();
@@ -92,10 +93,7 @@ function gameDateKey(r: GameSummary): string {
 }
 
 function gameDate(r: GameSummary, locale: Locale): string {
-  const canonical = gameDateKey(r);
-  if (locale !== "de") return canonical;
-  const [y, m, d] = canonical.split("-");
-  return d && m && y ? `${d}.${m}.${y}` : canonical;
+  return formatDay(gameDateKey(r), LOCALE_TAGS[locale]);
 }
 
 /**

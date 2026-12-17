@@ -102,7 +102,8 @@ import {
   parseTimeControl,
   timeControlLabel,
 } from "../lib/clocks";
-import { tcLabel } from "../lib/gameUi";
+import { gameDateKey, tcLabel } from "../lib/gameUi";
+import { formatDay } from "../lib/dates";
 import { accuraciesFromMoveEvals } from "../lib/accuracy";
 import {
   begruendeZug,
@@ -1890,7 +1891,7 @@ export default function Analysis({
 
   // Die Bedenkzeit-Vorgabe steht neben der Zeitklasse, sobald sie bekannt ist ·
   // "Blitz · 3+2" sagt mehr als "Blitz".
-  const tcSuffix = live ? timeControlLabel(game.time_control ?? "") : null;
+  const tcSuffix = live ? timeControlLabel(game.time_control ?? "", t) : null;
   // Die Kopfzeile einer geladenen Partie in ihren Teilen · auf dem Desktop zu
   // einer Zeile verkettet, mobil auf zwei Ebenen verteilt (siehe unten).
   const gamePlayers = live
@@ -1900,7 +1901,7 @@ export default function Analysis({
     ? [
         `${tcLabel(game.time_class, locale)}${tcSuffix ? ` ${tcSuffix}` : ""}`,
         game.opening || game.eco || "—",
-        game.played_at,
+        formatDay(gameDateKey(game)),
       ]
     : [];
   const headerSub = live
@@ -2508,7 +2509,7 @@ export default function Analysis({
       setLiveBestUci(null);
       const elo = (value: number) => (value > 0 ? ` (${value})` : "");
       setNotice(
-        `${game.white}${elo(game.white_elo)} – ${game.black}${elo(game.black_elo)} · ${game.played_at} · ${game.result}`
+        `${game.white}${elo(game.white_elo)} – ${game.black}${elo(game.black_elo)} · ${formatDay(game.played_at)} · ${game.result}`
       );
     } catch (error) {
       setNotice(String(error));
@@ -2757,7 +2758,7 @@ export default function Analysis({
           <option value="">{t("an.freeBoard")}</option>
           {games.map((g) => (
             <option key={g.id} value={g.id ?? undefined}>
-              {g.analyzed ? "✓" : "○"} {g.played_at} · {g.opponent} ·{" "}
+              {g.analyzed ? "✓" : "○"} {formatDay(gameDateKey(g))} · {g.opponent} ·{" "}
               {g.result === "win" ? t("common.win") : g.result === "loss" ? t("common.loss") : t("common.draw")}
             </option>
           ))}
@@ -3016,7 +3017,7 @@ export default function Analysis({
             {
               label: t("blatt.gameField"),
               wert: live
-                ? gameMeta.slice(0, 1).concat(game.played_at).join(" · ")
+                ? gameMeta.slice(0, 1).concat(formatDay(gameDateKey(game))).join(" · ")
                 : scratch || loadingGame
                   ? "—"
                   : featuredGame.event,
@@ -3192,7 +3193,7 @@ export default function Analysis({
                     .map((hit) => ({
                       id: hit.game_id,
                       ply: hit.ply,
-                      datum: hit.played_at,
+                      datum: formatDay(hit.played_at),
                       gegner: hit.opponent,
                       ergebnis: hit.result,
                       onOeffnen: () => {
@@ -3731,7 +3732,7 @@ export default function Analysis({
                             }}
                             className="flex w-full items-center justify-between rounded-md px-1.5 py-1 text-[12px] text-ink2 transition-colors hover:bg-panel2"
                           >
-                            <span className="truncate">{h.played_at} · {h.opponent}</span>
+                            <span className="truncate">{formatDay(h.played_at)} · {h.opponent}</span>
                             <span
                               className="ml-2 shrink-0"
                               style={{

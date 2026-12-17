@@ -16,6 +16,7 @@ import {
   loadLocale,
   localeReady,
   LOCALES,
+  LOCALE_TAGS,
   translate,
   translator,
   type Locale,
@@ -23,7 +24,7 @@ import {
 } from "./locales/registry";
 
 export type { Key, Locale, TFunc };
-export { isLocale, loadLocale, LOCALES, translator };
+export { isLocale, loadLocale, LOCALES, LOCALE_TAGS, translator };
 
 /**
  * Eigenname der Sprache. Im Sprachwähler steht jede Sprache in sich selbst ·
@@ -37,23 +38,6 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   hi: "हिन्दी",
   ar: "العربية",
   zh: "中文",
-};
-
-/**
- * BCP-47-Tag für `Intl` (Zahlen, Datum, Uhrzeit).
- *
- * Arabisch bekommt bewusst `-u-nu-latn`: die Achsenbeschriftungen der Charts
- * kommen von Recharts als rohe Zahlen, und ein Tooltip in ٠١٢ neben einer
- * Achse in 012 liest sich wie ein Fehler.
- */
-export const LOCALE_TAGS: Record<Locale, string> = {
-  en: "en-US",
-  de: "de-DE",
-  es: "es-ES",
-  fr: "fr-FR",
-  hi: "hi-IN",
-  ar: "ar-u-nu-latn",
-  zh: "zh-CN",
 };
 
 /** Sprachen, die von rechts nach links gesetzt werden. */

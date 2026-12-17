@@ -100,18 +100,18 @@ describe("Schalterreihe", () => {
 
 describe("Befund", () => {
   it("shows the severity as a rank, not as a bar", () => {
-    render(<Befund titel="Zeitnot" text="17,4 %" schwere={71} ton="bad" />);
+    render(<Befund titel="Zeitnot" text="17,4 %" rang={1} ton="bad" />);
     // Die Zahl steht da; ein Balken, der sie in eine Note verwandelte, nicht.
     expect(screen.getByText("blatt.severity")).toBeTruthy();
   });
 
   it("leaves the prescription out when the data has none", () => {
-    render(<Befund titel="Zeitnot" text="17,4 %" schwere={71} ton="bad" />);
+    render(<Befund titel="Zeitnot" text="17,4 %" rang={1} ton="bad" />);
     expect(screen.queryByText("blatt.prescription")).toBeNull();
 
     cleanup();
     render(
-      <Befund titel="Zeitnot" text="17,4 %" schwere={71} ton="bad" verordnung="65 Minuten" />
+      <Befund titel="Zeitnot" text="17,4 %" rang={1} ton="bad" verordnung="65 Minuten" />
     );
     expect(screen.getByText("blatt.prescription")).toBeTruthy();
   });

@@ -20,6 +20,23 @@ export const LOCALES = ["en", "de", "es", "fr", "hi", "ar", "zh"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
+/**
+ * BCP-47-Tag für `Intl` (Zahlen, Datum, Uhrzeit).
+ *
+ * Arabisch bekommt bewusst `-u-nu-latn`: die Achsenbeschriftungen der Charts
+ * kommen von Recharts als rohe Zahlen, und ein Tooltip in ٠١٢ neben einer
+ * Achse in 012 liest sich wie ein Fehler.
+ */
+export const LOCALE_TAGS: Record<Locale, string> = {
+  en: "en-US",
+  de: "de-DE",
+  es: "es-ES",
+  fr: "fr-FR",
+  hi: "hi-IN",
+  ar: "ar-u-nu-latn",
+  zh: "zh-CN",
+};
+
 export type Dictionary = Record<Key, string>;
 
 /** Prüft einen gespeicherten Wert (Settings, localStorage) gegen die Liste. */
@@ -78,6 +95,58 @@ export function loadLocale(locale: Locale): Promise<Dictionary> {
 
 export type TFunc = (key: Key, params?: Record<string, string | number>) => string;
 
+/**
+ * Ein Parameter, wie er im Satz steht.
+ *
+ * Zahlen bekommen das Dezimalzeichen der Sprache · `String(5.5)` schriebe
+ * „5.5 Punkte" mitten in einen deutschen Satz. Gruppiert wird nicht: ganze
+ * Zahlen kommen, wo sie Tausender haben können, schon als `deInt` herein, und
+ * eine Jahreszahl oder Elo soll nicht „2.026" heißen.
+ */
+function paramText(locale: Locale, value: string | number): string {
+  if (typeof value !== "number" || Number.isInteger(value) || !Number.isFinite(value)) {
+    return String(value);
+  }
+  return value.toLocaleString(LOCALE_TAGS[locale], {
+    useGrouping: false,
+    maximumFractionDigits: 2,
+  });
+}
+
+const pluralRules = new Map<Locale, Intl.PluralRules>();
+
+/**
+ * Zahlwert eines Parameters für die Mehrzahl. Gezählte Dinge kommen oft schon
+ * formatiert („1", „1.204") · nur was eindeutig als Zahl lesbar ist, zählt.
+ */
+function countOf(value: string | number | undefined): number | null {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return Number(value);
+  return null;
+}
+
+/**
+ * Mehrzahl im Text: `{n|Partie|Partien}` wählt nach dem Wert von `n` die Form
+ * der Sprache (`Intl.PluralRules`) · „1 Partie", „2 Partien", auf Französisch
+ * auch „0 partie". Unbekannter Wert → die zweite Form.
+ */
+function applyPlurals(
+  locale: Locale,
+  text: string,
+  params: Record<string, string | number>
+): string {
+  return text.replace(/\{([a-zA-Z]+)\|([^|{}]*)\|([^|{}]*)\}/g, (_, name, one, other) => {
+    const count = countOf(params[name]);
+    if (count == null) return other;
+    let rules = pluralRules.get(locale);
+    if (!rules) {
+      rules = new Intl.PluralRules(LOCALE_TAGS[locale]);
+      pluralRules.set(locale, rules);
+    }
+    return rules.select(count) === "one" ? one : other;
+  });
+}
+
 export function translate(
   locale: Locale,
   key: Key,
@@ -85,10 +154,12 @@ export function translate(
 ): string {
   // Jedes Wörterbuch ist über `Record<Key, string>` vollständig · Englisch
   // trifft deshalb immer, solange das gewählte Paket noch unterwegs ist.
-  let text: string = dicts[locale]?.[key] ?? en[key] ?? key;
+  const lang: Locale = dicts[locale] ? locale : "en";
+  let text: string = dicts[lang]?.[key] ?? en[key] ?? key;
+  text = applyPlurals(lang, text, params ?? {});
   if (params) {
     for (const [name, value] of Object.entries(params)) {
-      text = text.split(`{${name}}`).join(String(value));
+      text = text.split(`{${name}}`).join(paramText(lang, value));
     }
   }
   return text;

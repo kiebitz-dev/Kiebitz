@@ -10,14 +10,13 @@
  */
 import type { ReactNode } from "react";
 import { useI18n } from "../../lib/i18n";
-import { deInt } from "../../lib/format";
 import "./blatt.css";
 
 export interface BefundProps {
   titel: string;
   text: ReactNode;
-  /** 0 … 100 · die Rangordnung, nicht die Note. */
-  schwere: number;
+  /** Platz in der Reihenfolge der Befunde · 1 ist zuerst dran. */
+  rang: number;
   /** "bad" | "warn" | "good" — die Töne der Befund-Engine. */
   ton: string;
   /** Die Verordnung · fehlt, wo die Daten keine hergeben. */
@@ -32,7 +31,7 @@ const TONFARBE: Record<string, string> = {
   good: "var(--color-win)",
 };
 
-export function Befund({ titel, text, schwere, ton, verordnung, letzte = false, onClick }: BefundProps) {
+export function Befund({ titel, text, rang, ton, verordnung, letzte = false, onClick }: BefundProps) {
   const { t } = useI18n();
   const inhalt = (
     <>
@@ -44,7 +43,7 @@ export function Befund({ titel, text, schwere, ton, verordnung, letzte = false, 
         />
         <span className="min-w-0 flex-1 text-[14px] font-medium text-ink">{titel}</span>
         <span className="blatt-zahl shrink-0 text-[11px] text-ink3">
-          {t("blatt.severity", { n: deInt(schwere) })}
+          {t("blatt.severity", { n: rang })}
         </span>
       </div>
       <div className="buch mt-1 ps-[19px] text-[13.5px] leading-[1.5] text-ink2">{text}</div>

@@ -41,13 +41,13 @@ describe("toUi date formatting", () => {
     // 2026-07-01 12:00:00 UTC
     const ts = Math.floor(Date.UTC(2026, 6, 1, 12) / 1000);
     expect(toUi(record({ played_ts: ts }), "de").date).toBe("01.07.2026");
-    expect(toUi(record({ played_ts: ts }), "en").date).toBe("2026-07-01");
+    expect(toUi(record({ played_ts: ts }), "en").date).toBe("07/01/2026");
   });
 
   it("falls back to played_at when there is no timestamp", () => {
     const r = record({ played_ts: 0, played_at: "2025-12-31" });
     expect(toUi(r, "de").date).toBe("31.12.2025");
-    expect(toUi(r, "en").date).toBe("2025-12-31");
+    expect(toUi(r, "en").date).toBe("12/31/2025");
   });
 });
 

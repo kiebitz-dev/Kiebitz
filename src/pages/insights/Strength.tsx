@@ -17,7 +17,7 @@ import {
 } from "recharts";
 import { barCursor, chart, chartSurface, ChartTooltip } from "../../components/chartTheme";
 import { useI18n, type Key } from "../../lib/i18n";
-import { de, deInt } from "../../lib/format";
+import { axisNumber, de, deInt, moveNo } from "../../lib/format";
 import type { PhaseErrors } from "../../lib/analysis";
 import type { DeepInsights } from "../../lib/insights";
 import type { LiveInsights } from "../../lib/stats";
@@ -102,7 +102,7 @@ export default function Strength({
         />
         <Kpi
           label={t("ins.stDecisive")}
-          value={content.decisive.games === 0 ? "—" : t("ins.tmMoveNo", { n: de(content.decisive.avg_move) })}
+          value={content.decisive.games === 0 ? "—" : t("ins.tmMoveNo", { n: moveNo(content.decisive.avg_move) })}
           sub={t("ins.stDecisiveSub", {
             phase: phaseLabel(
               [...content.decisive.by_phase].sort((a, b) => b.games - a.games)[0]?.phase ?? "middlegame"
@@ -140,7 +140,7 @@ export default function Strength({
             <BarChart {...chartSurface} data={errorData} margin={{ top: 18, right: 8, bottom: 0, left: -20 }}>
               <CartesianGrid stroke={chart.grid} vertical={false} />
               <XAxis dataKey="phase" tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.axis }} />
-              <YAxis tick={chart.tick} tickLine={false} axisLine={false} />
+              <YAxis tick={chart.tick} tickFormatter={axisNumber} tickLine={false} axisLine={false} />
               <Tooltip content={<ChartTooltip />} cursor={barCursor} />
               <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} />
               <Bar dataKey="inaccuracy" name={t("ins.legInaccuracies")} stackId="e" fill={chart.inaccuracy} />
@@ -179,7 +179,7 @@ export default function Strength({
               <BarChart {...chartSurface} data={benchData} margin={{ top: 18, right: 8, bottom: 0, left: -20 }}>
                 <CartesianGrid stroke={chart.grid} vertical={false} />
                 <XAxis dataKey="phase" tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.axis }} />
-                <YAxis tick={chart.tick} tickLine={false} axisLine={false} />
+                <YAxis tick={chart.tick} tickFormatter={axisNumber} tickLine={false} axisLine={false} />
                 <Tooltip content={<ChartTooltip />} cursor={barCursor} />
                 <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 11 }} />
                 <Bar dataKey="me" name={t("ins.stMe")} fill={chart.accent} radius={[4, 4, 0, 0]} />
@@ -240,7 +240,7 @@ export default function Strength({
               value={
                 content.conversion.lost_at_move === 0
                   ? "—"
-                  : t("ins.tmMoveNo", { n: de(content.conversion.lost_at_move) })
+                  : t("ins.tmMoveNo", { n: moveNo(content.conversion.lost_at_move) })
               }
               hint={t("ins.stLostAtHint", { phase: phaseLabel(content.conversion.phase) })}
             />

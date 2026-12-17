@@ -50,8 +50,9 @@ on your device. Devices sync directly with each other over the local network.
 - **Mobile** — Android build with native per-ABI Stockfish and encrypted
   device-to-device LAN sync (QR pairing) with the desktop as hub.
 
-German, English, Spanish, French, Hindi, Arabic and Chinese, with one carefully
-made dark theme.
+German, English, Spanish, French, Hindi, Arabic and Chinese, with eight themes:
+dark and light for everyone, plus dusk, graphite, paper, high contrast, signal
+and rose with Kiebitz Plus.
 
 ## Development
 

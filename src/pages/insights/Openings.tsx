@@ -21,7 +21,7 @@ import { useMobileShell } from "../../components/MobileShell";
 import { Disclosure } from "../../components/ui";
 import { familienTheorie } from "../../lib/eroeffnungstheorie";
 import { useI18n } from "../../lib/i18n";
-import { de, deInt } from "../../lib/format";
+import { axisNumber, de, deInt, moveNo } from "../../lib/format";
 import { repGaps, type RepGap } from "../../lib/repertoire";
 import type { DeepInsights } from "../../lib/insights";
 import type { LiveInsights } from "../../lib/stats";
@@ -159,12 +159,12 @@ export default function Openings({
                 />
                 <MetricBar
                   label={t("ins.opTheyLeft")}
-                  note={t("ins.opLeftNote", { n: deInt(side.theirs), m: de(side.avg_theirs_move) })}
+                  note={t("ins.opLeftNote", { n: deInt(side.theirs), m: moveNo(side.avg_theirs_move) })}
                   value={side.theirs_score}
                 />
                 <MetricBar
                   label={t("ins.opILeft")}
-                  note={t("ins.opLeftNote", { n: deInt(side.mine), m: de(side.avg_mine_move) })}
+                  note={t("ins.opLeftNote", { n: deInt(side.mine), m: moveNo(side.avg_mine_move) })}
                   value={side.mine_score}
                 />
               </div>
@@ -324,7 +324,7 @@ export default function Openings({
               <LabelList
                 dataKey="win"
                 position="right"
-                formatter={(value) => `${value} %`}
+                formatter={(value) => `${axisNumber(value as number)} %`}
                 style={{ fill: "var(--color-ink2)", fontSize: 11 }}
               />
             </Bar>
@@ -347,7 +347,7 @@ export default function Openings({
                       opening.scorePct >= 55 ? "text-win" : opening.scorePct < 40 ? "text-loss" : "text-ink2"
                     }`}
                   >
-                    {opening.scorePct} %
+                    {axisNumber(opening.scorePct)} %
                   </span>
                 </div>
                 <div className="mt-0.5 text-[11.5px] text-ink3">
@@ -384,7 +384,7 @@ export default function Openings({
                         opening.scorePct >= 55 ? "text-win" : opening.scorePct < 40 ? "text-loss" : "text-ink2"
                       }`}
                     >
-                      {opening.scorePct} %
+                      {axisNumber(opening.scorePct)} %
                     </td>
                     <td className="px-4 py-3 text-right text-[12px] tabular-nums text-ink2">
                       {opening.accuracy == null ? "—" : `${de(opening.accuracy)} %`}

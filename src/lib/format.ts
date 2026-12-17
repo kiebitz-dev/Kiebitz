@@ -34,3 +34,15 @@ export function deShort(n: number): string {
   if (!Number.isFinite(n) || Math.abs(n) < 10_000_000) return deInt(n);
   return n.toLocaleString(formatLocale, { notation: "compact", maximumFractionDigits: 1 });
 }
+
+/** Zugnummer aus einem Mittelwert · „ab Zug 16,3" ist kein Zug, den es gibt. */
+export function moveNo(n: number): number {
+  return Math.max(1, Math.round(n));
+}
+
+/** Achsenbeschriftung der Charts in der Schreibweise der Oberfläche. */
+export function axisNumber(value: number | string): string {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return Number.isInteger(n) ? deInt(n) : de(n, 1);
+}

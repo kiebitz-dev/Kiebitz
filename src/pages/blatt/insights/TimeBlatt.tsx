@@ -29,7 +29,7 @@ import {
   Rubrik,
 } from "../../../components/blatt/Satz";
 import { useI18n, type Key } from "../../../lib/i18n";
-import { de, deInt } from "../../../lib/format";
+import { de, deInt, moveNo } from "../../../lib/format";
 import { tcLabel } from "../../../lib/gameUi";
 import { toReference } from "../../../lib/formatScale";
 import { isMeaningful, recommendFormat } from "../../../lib/formatChoice";
@@ -235,7 +235,7 @@ export default function TimeBlatt({ mobile, deep }: { mobile: boolean; deep: Dee
       ]}
       kasten={{
         label: t("ins.tmTroubleStart"),
-        wert: t("ins.tmMoveNo", { n: de(time.trouble.first_move) }),
+        wert: t("ins.tmMoveNo", { n: moveNo(time.trouble.first_move) }),
         gross: 12,
         wort: true,
       }}

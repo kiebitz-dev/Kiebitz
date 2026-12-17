@@ -7,7 +7,7 @@
  * Index 0 gehört zum ersten Halbzug (Weiß), Index 1 zum zweiten (Schwarz).
  */
 
-import { LOCALE_TAGS, type Locale } from "./i18n";
+import { LOCALE_TAGS, type Locale, type TFunc } from "./i18n";
 
 /** Bedenkzeit-Vorgabe einer Partie, aus dem PGN-Feld TimeControl. */
 export interface TimeControl {
@@ -47,8 +47,18 @@ export function parseTimeControl(raw: string): TimeControl | null {
   return { initial: Number(match[1]), increment: Number(match[2] ?? 0) };
 }
 
-/** "10+5" bzw. "10" (Minuten) für die Kopfzeile; null ohne bekannte Vorgabe. */
-export function timeControlLabel(raw: string): string | null {
+/**
+ * "10+5" bzw. "10" (Minuten) für die Kopfzeile; null ohne bekannte Vorgabe.
+ *
+ * Fernpartien zählen Bedenkzeit je Zug ("1/259200" bei chess.com) · in
+ * Minuten wäre das „4320", gemeint sind drei Tage je Zug.
+ */
+export function timeControlLabel(raw: string, t?: TFunc): string | null {
+  const daily = /^1\/(\d+)$/.exec(raw?.trim() ?? "");
+  if (daily) {
+    const days = Number(daily[1]) / 86_400;
+    return t && Number.isInteger(days) && days > 0 ? t("common.tc.perMoveDays", { n: days }) : null;
+  }
   const control = parseTimeControl(raw);
   if (!control) return null;
   const minutes = control.initial / 60;

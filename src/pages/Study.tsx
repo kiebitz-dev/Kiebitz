@@ -1078,7 +1078,7 @@ export default function Study({
                     key={prescription.id}
                     titel={t(finding.titleKey, params)}
                     text={t(finding.bodyKey, params)}
-                    schwere={finding.severity}
+                    rang={index + 1}
                     ton={finding.tone}
                     verordnung={prescription.doseKey ? t(prescription.doseKey, doseParams) : undefined}
                     letzte={index === plan!.prescriptions.length - 1}
@@ -1176,6 +1176,7 @@ export default function Study({
                 <span className="font-medium tabular-nums">
                   {t("plan.ratingDelta", {
                     d: `${state.rating.delta > 0 ? "+" : ""}${deInt(state.rating.delta)}`,
+                    n: state.window.days,
                   })}
                 </span>
               </div>
