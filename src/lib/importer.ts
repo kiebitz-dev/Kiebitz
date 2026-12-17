@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import { sansFromVariantPgn } from "./chess960";
 import type { GameRecord } from "./db";
+import { canonicalOpening, openingName } from "./openings";
 import {
   clocksFromPgn,
   parseTimeControl,
@@ -141,7 +142,13 @@ export async function importChessCom(
         my_elo: me.rating,
         result: ccResult(me, opp),
         termination: terminationFromChessCom(me.result, opp.result),
-        opening: openingFromSlug(pgnHeader(pgn, "ECOUrl")) || pgnHeader(pgn, "ECO"),
+        // chess.com benennt anders als Lichess („Giuoco Piano Game") · die
+        // Zugfolge gibt den Namen, den Lichess derselben Partie gäbe, damit
+        // eine Eröffnung in der Statistik nicht in zwei Zeilen zerfällt.
+        opening:
+          (chess960 ? "" : openingName(sans)) ||
+          canonicalOpening(openingFromSlug(pgnHeader(pgn, "ECOUrl"))) ||
+          pgnHeader(pgn, "ECO"),
         eco: pgnHeader(pgn, "ECO"),
         moves_count: Math.ceil(sans.length / 2),
         accuracy: (iAmWhite ? g.accuracies?.white : g.accuracies?.black) ?? null,

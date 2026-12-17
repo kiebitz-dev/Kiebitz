@@ -47,7 +47,7 @@ describe("importChessCom", () => {
       time_class: "rapid",
       color: "white",
       result: "win",
-      opening: "Sicilian Defense Bowdler Attack", // slug parsed, move suffix dropped
+      opening: "Sicilian Defense: Bowdler Attack", // named from the moves, as Lichess would
       eco: "B20",
       moves_count: 2, // 4 plies -> 2 full moves
       opp_elo: 1400,

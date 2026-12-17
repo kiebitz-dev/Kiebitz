@@ -433,12 +433,15 @@ pub fn init(conn: &Connection) -> Result<(), String> {
         // zwischen zwei Versionen brechen kann: zu jedem Bereich gibt es eine
         // Standardeinheit. Ein Sync von einer älteren Gegenstelle könnte sie
         // sonst löschen und den Wochenvorschlag stillschweigend entkernen.
-        return ensure_builtin_study_templates(conn);
+        return ensure_builtin_study_templates(conn)
+            .and_then(|_| crate::opening_names::canonicalize_stored(conn));
     }
 
     conn.execute_batch("BEGIN IMMEDIATE")
         .map_err(|e| format!("Migration konnte nicht gestartet werden: {e}"))?;
-    let result = migrate_to_current(conn).and_then(|_| {
+    let result = migrate_to_current(conn)
+        .and_then(|_| crate::opening_names::canonicalize_stored(conn))
+        .and_then(|_| {
         conn.pragma_update(None, "user_version", SCHEMA_VERSION)
             .map_err(|e| format!("Schema-Version konnte nicht gespeichert werden: {e}"))
     });
@@ -1909,12 +1912,25 @@ pub fn list_games_page(conn: &Connection, request: &GamePageRequest) -> Result<G
            AND (?8 = '' OR opening = ?8 OR (?8 = char(8212) AND opening = ''))
            AND (?9 = '' OR instr(lower(opponent), lower(?9)) > 0
                 OR instr(lower(opening), lower(?9)) > 0
+                OR (?15 != '' AND instr(lower(replace(replace(replace(replace(replace(replace(
+                        opening, ' ', ''), '-', ''), '''', ''), ':', ''), ',', ''), '’', '')),
+                    ?15) > 0)
                 OR instr(lower(tags), lower(?9)) > 0
                 OR (variant = 'chess960' AND instr(?9, '960') > 0))
            AND (?10 = 0 OR (played_ts > 0 AND played_ts >= ?10)
                 OR (played_ts <= 0 AND played_at >= date(?10, 'unixepoch')))
            AND (?11 = '' OR color = ?11)
            AND (?12 = '' OR eco = ?12)";
+    // Eröffnungen auch ohne Bindestrich, Apostroph und Leerzeichen finden ·
+    // „Caro Kann" trifft „Caro-Kann Defense", „Queens Pawn" „Queen's Pawn".
+    let loose_query: String = request
+        .query
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '-' | '\'' | ':' | ',' | '\u{2019}'))
+        .flat_map(|c| c.to_lowercase())
+        .collect();
+    let limit = request.limit.clamp(1, 100);
+    let offset = request.offset.max(0);
     let total = conn
         .query_row(
             &format!("SELECT COUNT(*) FROM games {WHERE}"),
@@ -1930,7 +1946,10 @@ pub fn list_games_page(conn: &Connection, request: &GamePageRequest) -> Result<G
                 request.query,
                 request.since,
                 request.color,
-                request.eco
+                request.eco,
+                limit,
+                offset,
+                loose_query
             ],
             |r| r.get(0),
         )
@@ -1958,8 +1977,9 @@ pub fn list_games_page(conn: &Connection, request: &GamePageRequest) -> Result<G
                 request.since,
                 request.color,
                 request.eco,
-                request.limit.clamp(1, 100),
-                request.offset.max(0)
+                limit,
+                offset,
+                loose_query
             ],
             game_summary_from_row,
         )
@@ -2622,6 +2642,31 @@ mod tests {
                 .join("\n");
             assert!(plan.contains(index), "{index} is no longer used:\n{plan}");
         }
+    }
+
+    /// Eine Eröffnung findet sich in jeder Schreibweise · „Caro Kann" wie
+    /// chess.com, „Caro-Kann" wie Lichess, „Queens Pawn" ohne Apostroph.
+    #[test]
+    fn opening_search_ignores_hyphens_and_apostrophes() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        init(&conn).unwrap();
+        let mut caro = sample("caro");
+        caro.opening = "Caro-Kann Defense: Advance Variation".into();
+        let mut queens = sample("queens");
+        queens.opening = "Queen's Pawn Game".into();
+        upsert_games(&mut conn, &[caro, queens]).unwrap();
+        let hits = |query: &str| {
+            list_games_page(
+                &conn,
+                &GamePageRequest { limit: 25, query: query.into(), ..Default::default() },
+            )
+            .unwrap()
+            .total
+        };
+        assert_eq!(hits("Caro Kann"), 1);
+        assert_eq!(hits("caro-kann"), 1);
+        assert_eq!(hits("Queens Pawn"), 1);
+        assert_eq!(hits("Sicilian"), 0);
     }
 
     /// Chess960 hat eine eigene Wertungsreihe und in der Liste einen eigenen

@@ -18,6 +18,7 @@ mod insights;
 mod legal;
 mod live;
 mod motifs;
+mod opening_names;
 mod play;
 mod plus;
 mod puzzles;

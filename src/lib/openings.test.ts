@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openingName } from "./openings";
+import { canonicalOpening, openingName } from "./openings";
 
 describe("openingName", () => {
   it.each([
@@ -14,5 +14,16 @@ describe("openingName", () => {
   it("keeps the last recognized name beyond the catalogued position", () => {
     expect(openingName(["e4", "c5", "Na3", "a6"]))
       .toBe("Sicilian Defense: Kronberger Variation");
+  });
+});
+
+describe("canonicalOpening", () => {
+  it("brings chess.com slug names to the Lichess spelling", () => {
+    expect(canonicalOpening("Caro Kann Defense")).toBe("Caro-Kann Defense");
+    expect(canonicalOpening("Van t Kruijs Opening")).toBe("Van't Kruijs Opening");
+    expect(canonicalOpening("Caro Kann Defense Advance Variation")).toBe(
+      "Caro-Kann Defense: Advance Variation"
+    );
+    expect(canonicalOpening("Völlig Unbekannt")).toBe("Völlig Unbekannt");
   });
 });
